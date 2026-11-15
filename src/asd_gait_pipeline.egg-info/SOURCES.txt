@@ -1,5 +1,6 @@
+README.md
 pyproject.toml
-src/asd_gait/_init_.py
+src/asd_gait/__init__.py
 src/asd_gait/config.py
 src/asd_gait_pipeline.egg-info/PKG-INFO
 src/asd_gait_pipeline.egg-info/SOURCES.txt
