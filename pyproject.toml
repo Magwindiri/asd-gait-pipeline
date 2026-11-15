@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "asd-gait-pipeline"
+version = "1.0.0"
+description = "ASD vs TD gait-cycle classification from 3D skeletal gait recordings"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=2.4",
+    "scipy>=1.17",
+    "scikit-learn>=1.8",
+    "joblib>=1.5",
+]
+
+[project.optional-dependencies]
+fast  = ["fastdtw>=0.3"]      # 10-50x faster bilateral-symmetry (DTW) features
+boost = ["xgboost>=3.2"]      # real XGBoost instead of the sklearn substitute
+deep  = ["torch>=2.14"]       # the exploratory LSTM/GRU/ST-GCN models only
+excel = ["pandas>=3.0", "openpyxl>=3.1"]   # data_simulation --excel export
+dev   = ["pytest>=8.0"]
+
+[project.scripts]
+asd-gait-run = "asd_gait.run_all:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
