@@ -25,7 +25,7 @@ from pathlib import Path
 import joblib
 import numpy as np
 
-import config
+from asd_gait import config      # replaces `import config`
 
 DEFAULT_MANIFEST_PATH = "run_manifest.json"
 DEFAULT_MODEL_PATH = "deployment_model.joblib"
@@ -83,7 +83,7 @@ def _model_block(res: dict) -> dict:
 
 
 def _stats_block(stats_results: list[dict]) -> dict:
-    from stats_tests import H1_LABEL, DERIVED_LABEL
+    from asd_gait.stats_tests import H1_LABEL, DERIVED_LABEL
     tested = [r for r in stats_results if r["verdict"] != DERIVED_LABEL]
     return {
         "n_features_tested": len(tested),
@@ -100,7 +100,7 @@ def write_manifest(*, data_source: str, stats_results: list[dict], clf_results: 
                    final_model: dict, thresh: dict, xgboost_status: dict,
                    augmentation: dict | None = None, deep_results: dict | None = None,
                    path: str | Path = DEFAULT_MANIFEST_PATH) -> dict:
-    from classical_models import SELECTED
+    from asd_gait.classical_models import SELECTED
     manifest = {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "data_source": data_source,
@@ -133,8 +133,8 @@ def save_deployment_artifact(final_model: dict, thresh: dict, data_source: str,
                              meta_path: str | Path = DEFAULT_MODEL_META_PATH) -> dict:
     """Saves the fitted pipeline together with what is needed to use it:
     feature names (the input contract), decision threshold and provenance."""
-    from feature_extraction import FEATURE_NAMES
-    from feature_cache import CACHE_VERSION
+    from asd_gait.feature_extraction import FEATURE_NAMES
+    from asd_gait.feature_cache import CACHE_VERSION
     meta = {
         "bundle_format": BUNDLE_FORMAT,
         "model_name": final_model["name"],

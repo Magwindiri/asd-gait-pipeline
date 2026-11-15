@@ -9,7 +9,7 @@ from __future__ import annotations
 import numpy as np
 from sklearn.model_selection import StratifiedGroupKFold
 
-from config import OUTER_K, INNER_K, SEEDS
+from asd_gait.config import OUTER_K, INNER_K, SEEDS
 
 
 class GroupLeakageError(RuntimeError):

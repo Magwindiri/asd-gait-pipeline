@@ -30,14 +30,14 @@ import argparse
 import sys
 from pathlib import Path
 
-from config import THRESHOLDS, EVALUATION_UNIT, THRESHOLD_BASIS, DECISION_THRESHOLD
-from feature_cache import (build_feature_caches, save_caches, load_stats_cache,
+from asd_gait.config import THRESHOLDS, EVALUATION_UNIT, THRESHOLD_BASIS, DECISION_THRESHOLD
+from asd_gait.feature_cache import (build_feature_caches, save_caches, load_stats_cache,
                            load_train_cache, caches_exist)
-from stats_tests import run_group_difference_tests, summarise
-from classical_models import (nested_cv_classical, fit_final_model, check_thresholds,
+from asd_gait.stats_tests import run_group_difference_tests, summarise
+from asd_gait.classical_models import (nested_cv_classical, fit_final_model, check_thresholds,
                               encode_labels, display_name, xgboost_status, MODEL_NAMES, SELECTED)
-from diagnostics import augmentation_report, format_report
-from run_manifest import write_manifest, save_deployment_artifact
+from asd_gait.diagnostics import augmentation_report, format_report
+from asd_gait.run_manifest import write_manifest, save_deployment_artifact
 
 RULE = "=" * 78
 
@@ -84,12 +84,12 @@ def describe_source(args) -> str:
 
 def load_records(args):
     if args.source == "synthetic":
-        from data_simulation import build_dataset
+        from asd_gait.data_simulation import build_dataset
         return build_dataset()
     if args.stats_metadata:
-        from real_data_loader import build_dataset_from_files
+        from asd_gait.real_data_loader import build_dataset_from_files
         return build_dataset_from_files(args.stats_metadata, args.train_metadata)
-    from real_data_loader import build_dataset_from_folder_convention
+    from asd_gait.real_data_loader import build_dataset_from_folder_convention
     return build_dataset_from_folder_convention(args.nonaug_root, args.aug_root)
 
 
@@ -198,7 +198,7 @@ def main(argv=None):
 
     deep_results = None
     if args.deep:
-        from deep_models import nested_cv_deep
+        from asd_gait.deep_models import nested_cv_deep
         y_train = encode_labels(y_train_str)
         print("\n" + RULE)
         print("EXPLORATORY COMPARISON ONLY - LSTM / GRU / ST-GCN (not eligible for deployment)")

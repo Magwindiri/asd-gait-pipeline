@@ -34,10 +34,10 @@ except ImportError:
 
 from sklearn.metrics import roc_auc_score
 
-from config import (DEEP_GRIDS, N_JOINTS, J, SEEDS, DEEP_EPOCHS, DEEP_BATCH_SIZE,
+from asd_gait.config import (DEEP_GRIDS, N_JOINTS, J, SEEDS, DEEP_EPOCHS, DEEP_BATCH_SIZE,
                     EVALUATION_UNIT, EVALUATION_UNITS)
-from cv_splits import outer_splits, checked_inner_splits
-from metrics import (summarise_folds, pooled_metrics_with_ci, score_held_out,
+from asd_gait.cv_splits import outer_splits, checked_inner_splits
+from asd_gait.metrics import (summarise_folds, pooled_metrics_with_ci, score_held_out,
                      record_fold, empty_oof)
 
 torch = torch if _HAVE_TORCH else None
@@ -261,7 +261,7 @@ if __name__ == "__main__":
     if not _HAVE_TORCH:
         print("PyTorch not installed - skipping exploratory deep model smoke test.")
     else:
-        from feature_cache import load_train_cache, load_stats_cache
+        from asd_gait.feature_cache import load_train_cache, load_stats_cache
         _, S, y_str, pid, source = load_train_cache()
         _, S_orig, _, pid_orig, _ = load_stats_cache()
         y = (y_str == "ASD").astype(int)

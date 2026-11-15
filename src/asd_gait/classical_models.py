@@ -44,11 +44,11 @@ from sklearn.svm import SVC
 from sklearn.ensemble import RandomForestClassifier, HistGradientBoostingClassifier
 from sklearn.model_selection import StratifiedGroupKFold, GridSearchCV
 
-from config import (CLASSICAL_GRIDS, SELECT_K_GRID, INNER_K, THRESHOLDS, SEEDS,
+from asd_gait.config import (CLASSICAL_GRIDS, SELECT_K_GRID, INNER_K, THRESHOLDS, SEEDS,
                     EVALUATION_UNIT, EVALUATION_UNITS, THRESHOLD_BASIS,
                     ALLOW_XGBOOST_FALLBACK)
-from cv_splits import outer_splits, checked_inner_splits
-from metrics import (summarise_folds, pooled_metrics_with_ci, score_held_out,
+from asd_gait.cv_splits import outer_splits, checked_inner_splits
+from asd_gait.metrics import (summarise_folds, pooled_metrics_with_ci, score_held_out,
                      record_fold, empty_oof)
 
 try:
@@ -223,7 +223,7 @@ def encode_labels(y_str: np.ndarray) -> np.ndarray:
 
 
 if __name__ == "__main__":
-    from feature_cache import load_train_cache, load_stats_cache
+    from asd_gait.feature_cache import load_train_cache, load_stats_cache
     X, _, y_str, pid, source = load_train_cache()
     X_orig, _, y_orig, pid_orig, _ = load_stats_cache()
     y = encode_labels(y_str)

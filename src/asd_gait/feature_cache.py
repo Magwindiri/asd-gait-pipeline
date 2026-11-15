@@ -21,7 +21,7 @@ from pathlib import Path
 
 import numpy as np
 
-from feature_extraction import extract
+from asd_gait.feature_extraction import extract
 
 DEFAULT_STATS_CACHE = "cache_stats.npz"
 DEFAULT_TRAIN_CACHE = "cache_train.npz"
@@ -102,7 +102,7 @@ def caches_exist(stats_path: str | Path = DEFAULT_STATS_CACHE,
 
 
 if __name__ == "__main__":
-    from data_simulation import build_dataset
+    from asd_gait.data_simulation import build_dataset
 
     print("Building the SYNTHETIC dataset and running Step 3.6.1 feature extraction...")
     stats_records, train_records = build_dataset()

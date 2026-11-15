@@ -56,7 +56,7 @@ from pathlib import Path
 
 import numpy as np
 
-from config import JOINT_NAMES, N_JOINTS
+from asd_gait.config import JOINT_NAMES, N_JOINTS
 
 GROUP_ALIASES = {
     "asd": "ASD", "autism": "ASD", "autistic": "ASD", "1": "ASD",
@@ -212,7 +212,7 @@ def build_dataset_from_files(stats_metadata_csv: str | Path,
     """Drop-in replacement for data_simulation.build_dataset().
 
     Usage (e.g. in run_all.py):
-        from real_data_loader import build_dataset_from_files
+        from asd_gait.real_data_loader import build_dataset_from_files
         stats_records, train_records = build_dataset_from_files(
             "data/nonaugmented/metadata.csv", "data/augmented/metadata.csv"
         )

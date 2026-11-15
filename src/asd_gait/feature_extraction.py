@@ -14,7 +14,7 @@ import numpy as np
 from scipy.signal import savgol_filter
 from scipy.interpolate import CubicSpline
 
-from config import (
+from asd_gait.config import (
     J, N_JOINTS, FPS, BILATERAL_JOINT_PAIRS, BILATERAL_ANGLE_DEFS,
     MIDLINE_ALIASES, N_FRAMES_NORM, SG_WINDOW, SG_POLYORDER,
     SPATIOTEMPORAL_NAMES,
@@ -226,7 +226,7 @@ def extract(raw_seq: np.ndarray, fps: int = FPS) -> dict:
 
 
 if __name__ == "__main__":
-    from data_simulation import build_dataset
+    from asd_gait.data_simulation import build_dataset
     stats_records, _ = build_dataset()
     out = extract(stats_records[0]["sequence"])
     print("feature vector shape:", out["features"].shape)

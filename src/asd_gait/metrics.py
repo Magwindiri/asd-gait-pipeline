@@ -20,7 +20,7 @@ from sklearn.metrics import (
     accuracy_score, precision_score, f1_score, roc_auc_score, confusion_matrix,
 )
 
-from config import DECISION_THRESHOLD, EVAL_BOOTSTRAP_N, SEEDS, EVALUATION_UNITS
+from asd_gait.config import DECISION_THRESHOLD, EVAL_BOOTSTRAP_N, SEEDS, EVALUATION_UNITS
 
 METRIC_NAMES = ("accuracy", "sensitivity", "specificity", "precision", "f1", "auc_roc")
 
