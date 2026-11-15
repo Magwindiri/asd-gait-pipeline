@@ -10,9 +10,9 @@ from __future__ import annotations
 import numpy as np
 from scipy import stats
 
-from config import (FDR_Q, BOOTSTRAP_N, COHENS_D_MODERATE, RANK_BISERIAL_MODERATE,
+from asd_gait.config import (FDR_Q, BOOTSTRAP_N, COHENS_D_MODERATE, RANK_BISERIAL_MODERATE,
                     ALPHA_NORMALITY, SEEDS, STATS_DERIVED_FEATURES)
-from feature_extraction import FEATURE_NAMES
+from asd_gait.feature_extraction import FEATURE_NAMES
 
 H1_LABEL = "H1 evidence"
 H0_LABEL = "H0 retained"
@@ -161,7 +161,7 @@ def summarise(results: list[dict]) -> str:
 
 
 if __name__ == "__main__":
-    from feature_cache import load_stats_cache
+    from asd_gait.feature_cache import load_stats_cache
     X, _, y, _, source = load_stats_cache()
     print(f"data source: {source}")
     results = run_group_difference_tests(X, y)

@@ -17,7 +17,7 @@ in run_manifest.json under "augmentation_diagnostics".
 from __future__ import annotations
 import numpy as np
 
-from feature_extraction import FEATURE_NAMES
+from asd_gait.feature_extraction import FEATURE_NAMES
 
 
 def augmentation_report(X_train: np.ndarray, pid_train: np.ndarray,

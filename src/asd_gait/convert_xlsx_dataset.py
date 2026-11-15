@@ -29,7 +29,7 @@ from pathlib import Path
 
 import openpyxl
 
-from config import JOINT_NAMES
+from asd_gait.config import JOINT_NAMES
 
 # the dataset's spelling -> config.JOINT_NAMES spelling
 XLSX_JOINT_ALIASES = {"Midspain": "SpineMid"}
