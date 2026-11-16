@@ -10,7 +10,7 @@ before drawing any reportable conclusion.
 """
 from __future__ import annotations
 import numpy as np
-from config import JOINT_NAMES, N_JOINTS, J, FPS, SEEDS
+from asd_gait.config import JOINT_NAMES, N_JOINTS, J, FPS, SEEDS
 
 
 def _neutral_pose() -> np.ndarray:
