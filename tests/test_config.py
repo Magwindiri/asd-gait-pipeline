@@ -1,7 +1,7 @@
 """config.py is the single source of truth for feature counts and
 thresholds; these tests pin down the invariants the rest of the pipeline
 assumes without re-checking."""
-import config
+from asd_gait import config
 
 
 def test_feature_counts_add_up():

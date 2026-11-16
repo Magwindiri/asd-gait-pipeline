@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-import classical_models
+from asd_gait import classical_models
 from asd_gait.classical_models import build_model_and_grid, check_thresholds, encode_labels, MODEL_NAMES
 
 
