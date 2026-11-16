@@ -6,9 +6,9 @@ import pytest
 
 pytest.importorskip("torch")
 
-from data_simulation import build_dataset  # noqa: E402
-from feature_cache import build_feature_caches  # noqa: E402
-from deep_models import nested_cv_deep  # noqa: E402
+from asd_gait.data_simulation import build_dataset  # noqa: E402
+from asd_gait.feature_cache import build_feature_caches  # noqa: E402
+from asd_gait.deep_models import nested_cv_deep  # noqa: E402
 
 
 def test_gru_runs_reproducibly_and_logs_losses():

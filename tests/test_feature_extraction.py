@@ -1,9 +1,9 @@
 """Shape, determinism and DTW checks for Step 3.6.1 feature extraction."""
 import numpy as np
 
-from config import N_FRAMES_NORM, N_JOINTS, N_FEATURES_TOTAL, J
-from data_simulation import simulate_gait_cycle, build_dataset
-from feature_extraction import extract, FEATURE_NAMES, _dtw_distance, normalise_skeleton_size
+from asd_gait.config import N_FRAMES_NORM, N_JOINTS, N_FEATURES_TOTAL, J
+from asd_gait.data_simulation import simulate_gait_cycle, build_dataset
+from asd_gait.feature_extraction import extract, FEATURE_NAMES, _dtw_distance, normalise_skeleton_size
 
 
 def _reference_dtw(a, b):

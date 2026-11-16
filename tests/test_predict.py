@@ -6,11 +6,11 @@ import numpy as np
 import pytest
 from sklearn.linear_model import LogisticRegression
 
-from config import JOINT_NAMES
-from data_simulation import build_dataset
-from feature_cache import build_feature_caches
-from run_manifest import save_deployment_artifact
-from predict import load_bundle, predict_sequence, main
+from asd_gait.config import JOINT_NAMES
+from asd_gait.data_simulation import build_dataset
+from asd_gait.feature_cache import build_feature_caches
+from asd_gait.run_manifest import save_deployment_artifact
+from asd_gait.predict import load_bundle, predict_sequence, main
 
 
 @pytest.fixture

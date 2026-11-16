@@ -5,9 +5,9 @@ is recorded for every outer fold."""
 import numpy as np
 
 import classical_models
-from classical_models import nested_cv_classical, fit_final_model, encode_labels, SELECTED
-from data_simulation import build_dataset
-from feature_cache import build_feature_caches
+from asd_gait.classical_models import nested_cv_classical, fit_final_model, encode_labels, SELECTED
+from asd_gait.data_simulation import build_dataset
+from asd_gait.feature_cache import build_feature_caches
 
 
 def test_nested_cv_scores_every_child_once(monkeypatch):

@@ -4,7 +4,7 @@ predicted - never fitted."""
 import numpy as np
 import pytest
 
-from metrics import score_held_out, pooled_metrics_with_ci, labels_from_scores
+from asd_gait.metrics import score_held_out, pooled_metrics_with_ci, labels_from_scores
 
 
 def _setup():
@@ -58,7 +58,7 @@ def test_labels_use_the_configured_threshold():
 
 
 def test_fast_metrics_match_sklearn_versions():
-    from metrics import fast_metrics, fold_metrics
+    from asd_gait.metrics import fast_metrics, fold_metrics
     rng = np.random.default_rng(4)
     for _ in range(20):
         y = rng.integers(0, 2, 60); y[:2] = [0, 1]

@@ -2,9 +2,9 @@
 import numpy as np
 from scipy import stats
 
-from config import STATS_DERIVED_FEATURES
-from feature_extraction import FEATURE_NAMES
-from stats_tests import (benjamini_hochberg, cohens_d, rank_biserial_from_u,
+from asd_gait.config import STATS_DERIVED_FEATURES
+from asd_gait.feature_extraction import FEATURE_NAMES
+from asd_gait.stats_tests import (benjamini_hochberg, cohens_d, rank_biserial_from_u,
                          run_group_difference_tests, DERIVED_LABEL, H0_LABEL, H1_LABEL)
 
 

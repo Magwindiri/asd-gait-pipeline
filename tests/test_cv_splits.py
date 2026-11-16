@@ -3,8 +3,8 @@ sides of an outer or inner split."""
 import numpy as np
 import pytest
 
-from config import OUTER_K
-from cv_splits import (outer_splits, checked_inner_splits, assert_no_group_overlap,
+from asd_gait.config import OUTER_K
+from asd_gait.cv_splits import (outer_splits, checked_inner_splits, assert_no_group_overlap,
                        GroupLeakageError)
 
 

@@ -3,7 +3,7 @@ introduced - exercised directly here since classical_models.py and
 deep_models.py both now depend on it."""
 import numpy as np
 
-from metrics import fold_metrics, mean_ci_t, summarise_folds
+from asd_gait.metrics import fold_metrics, mean_ci_t, summarise_folds
 
 
 def test_fold_metrics_on_a_known_confusion_matrix():

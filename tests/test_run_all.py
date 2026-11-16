@@ -40,8 +40,8 @@ def test_synthetic_source():
 
 
 def test_cache_from_the_other_data_source_is_refused(tmp_path, monkeypatch):
-    from data_simulation import build_dataset
-    from feature_cache import build_feature_caches, save_caches
+    from asd_gait.data_simulation import build_dataset
+    from asd_gait.feature_cache import build_feature_caches, save_caches
     from run_all import get_features
     monkeypatch.chdir(tmp_path)
     stats, train = build_feature_caches(*build_dataset(n_per_group=1, n_variants=1))

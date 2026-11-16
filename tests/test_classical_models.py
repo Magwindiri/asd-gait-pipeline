@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 
 import classical_models
-from classical_models import build_model_and_grid, check_thresholds, encode_labels, MODEL_NAMES
+from asd_gait.classical_models import build_model_and_grid, check_thresholds, encode_labels, MODEL_NAMES
 
 
 @pytest.mark.parametrize("name", MODEL_NAMES)

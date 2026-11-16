@@ -3,8 +3,8 @@ the recorded data source and the feature-extraction version."""
 import numpy as np
 import pytest
 
-from data_simulation import build_dataset
-from feature_cache import (
+from asd_gait.data_simulation import build_dataset
+from asd_gait.feature_cache import (
     build_feature_caches, save_caches, load_stats_cache, load_train_cache, caches_exist,
     StaleCacheError,
 )
