@@ -1,2 +1,3 @@
 [console_scripts]
+asd-gait-predict = asd_gait.predict:main
 asd-gait-run = asd_gait.run_all:main

@@ -24,6 +24,7 @@ dev   = ["pytest>=8.0"]
 
 [project.scripts]
 asd-gait-run = "asd_gait.run_all:main"
+asd-gait-predict = "asd_gait.predict:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

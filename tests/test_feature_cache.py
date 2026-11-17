@@ -29,9 +29,9 @@ def test_cache_round_trip_keeps_arrays_and_data_source(tmp_path, monkeypatch):
 def test_missing_cache_raises_a_clear_message(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     assert not caches_exist()
-    with pytest.raises(FileNotFoundError, match="feature_cache.py"):
+    with pytest.raises(FileNotFoundError, match="asd_gait.feature_cache"):
         load_train_cache()
-    with pytest.raises(FileNotFoundError, match="feature_cache.py"):
+    with pytest.raises(FileNotFoundError, match="asd_gait.feature_cache"):
         load_stats_cache()
 
 

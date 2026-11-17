@@ -72,8 +72,8 @@ def _load(path: str | Path):
     path = Path(path)
     if not path.exists():
         raise FileNotFoundError(
-            f"{path} not found. Build it first with `python feature_cache.py` "
-            f"(synthetic data) or `python run_all.py --source ...` (writes both caches).")
+             f"{path} not found. Build it first with `python -m asd_gait.feature_cache` "
+            f"(synthetic data) or `asd-gait-run --source ...` (writes both caches).")
     data = np.load(path, allow_pickle=False)
     version = int(data["cache_version"]) if "cache_version" in data.files else 1
     if version != CACHE_VERSION or "data_source" not in data.files:

@@ -2,8 +2,8 @@
 and real data needs file locations (given, or the converted dataset at the default path)."""
 import pytest
 
-import run_all
-from run_all import parse_args, describe_source
+from asd_gait import run_all
+from asd_gait.run_all import parse_args, describe_source
 
 
 def test_source_is_required():
@@ -42,7 +42,7 @@ def test_synthetic_source():
 def test_cache_from_the_other_data_source_is_refused(tmp_path, monkeypatch):
     from asd_gait.data_simulation import build_dataset
     from asd_gait.feature_cache import build_feature_caches, save_caches
-    from run_all import get_features
+    from asd_gait.run_all import get_features
     monkeypatch.chdir(tmp_path)
     stats, train = build_feature_caches(*build_dataset(n_per_group=1, n_variants=1))
     save_caches(stats, train, data_source="synthetic")

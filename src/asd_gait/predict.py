@@ -20,9 +20,9 @@ import sys
 import joblib
 import numpy as np
 
-from feature_cache import CACHE_VERSION
-from feature_extraction import extract, FEATURE_NAMES
-from real_data_loader import load_skeleton_sequence
+from asd_gait.feature_cache import CACHE_VERSION
+from asd_gait.feature_extraction import extract, FEATURE_NAMES
+from asd_gait.real_data_loader import load_skeleton_sequence
 
 MIN_FRAMES = 15  # below this the Savitzky-Golay filter and spline are unreliable
 
