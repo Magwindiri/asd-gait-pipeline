@@ -70,7 +70,7 @@ def parse_args(argv=None):
                 p.error("--source real needs --stats-metadata and --train-metadata, "
                         "or --nonaug-root and --aug-root (or --use-cache with a real-data cache). "
                         f"No default dataset found at {DEFAULT_STATS_METADATA.parent.parent}; create it with: "
-                        'python convert_xlsx_dataset.py --dataset-root "<path to Dataset>"')
+                        'python -m asd_gait.convert_xlsx_dataset --dataset-root "<path to Dataset>"')
     return args
 
 

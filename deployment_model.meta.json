@@ -6,7 +6,7 @@
     "clf__n_estimators": 200,
     "select__k": 30
   },
-  "data_source": "real: data/real/nonaug/metadata.csv + data/real/aug/metadata.csv",
+  "data_source": "real: C:\\projects\\asd-gait-pipeline\\src\\asd_gait\\data\\real\\nonaug\\metadata.csv + C:\\projects\\asd-gait-pipeline\\src\\asd_gait\\data\\real\\aug\\metadata.csv",
   "trained_on": "all augmented recordings of every participant (not separately evaluated; see run_manifest.json SelectedByInnerCV for the procedure's estimate)",
   "threshold_check": {
     "sensitivity_pass": true,
@@ -80,7 +80,7 @@
     "scikit-learn": "1.9.1",
     "joblib": "1.6.0",
     "xgboost": "3.4.1",
-    "torch": null
+    "torch": "2.15.0"
   },
-  "saved_at": "2026-11-16T21:50:22+00:00"
+  "saved_at": "2026-11-18T20:29:15+00:00"
 }

@@ -11,14 +11,13 @@ Each xlsx has one header row of joint names (each spanning its X, Y, Z
 columns), then one row per frame. Extra columns (timestamp, angle series,
 gait scalars, QA flags) are ignored.
 
-Output (--out, default data/real):
+Output (--out, default src/asd_gait/data/real):
     nonaug/<pid>.csv, nonaug/metadata.csv              100 originals
     aug/<pid>_v<k>.csv, aug/metadata.csv               700 augmented
 
 Usage:
-    python convert_xlsx_dataset.py --dataset-root "D:\\CPUT\\Masters\\Proposal\\Dataset"
-    python run_all.py --source real --stats-metadata data/real/nonaug/metadata.csv \\
-                                    --train-metadata data/real/aug/metadata.csv
+    python -m asd_gait.convert_xlsx_dataset --dataset-root "D:\\CPUT\\Masters\\Proposal\\Dataset"
+    asd-gait-run --source real
 """
 from __future__ import annotations
 import argparse
@@ -36,6 +35,9 @@ XLSX_JOINT_ALIASES = {"Midspain": "SpineMid"}
 
 GROUP_DIRS = {"TD": ("Typical", "T"), "ASD": (str(Path("Autism") / "children with ASD"), "A")}
 POSITION_FILE_RE = re.compile(r"^\d+\.xlsx$")
+
+# same folder run_all.DEFAULT_REAL_ROOT reads from
+DEFAULT_OUT = Path(__file__).resolve().parent / "data" / "real"
 
 
 def _position_file(folder: Path) -> Path:
@@ -93,7 +95,8 @@ def participants(group_dir: Path) -> list[Path]:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dataset-root", required=True)
-    ap.add_argument("--out", default="data/real")
+    ap.add_argument("--out", default=str(DEFAULT_OUT),
+                    help=f"output folder (default: {DEFAULT_OUT}, where asd-gait-run --source real looks)")
     ap.add_argument("--aug-folder", default="augmentation_v2",
                     help="per-participant folder holding the 7 augmented variants")
     args = ap.parse_args()

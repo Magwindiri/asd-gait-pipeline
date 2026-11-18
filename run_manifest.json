@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-11-16T21:50:22+00:00",
-  "data_source": "real: data/real/nonaug/metadata.csv + data/real/aug/metadata.csv",
-  "command": "C:\\projects\\asd-gait-pipeline\\venv\\Scripts\\asd-gait-run --source real --stats-metadata data/real/nonaug/metadata.csv --train-metadata data/real/aug/metadata.csv",
+  "generated_at": "2026-11-18T20:29:15+00:00",
+  "data_source": "real: C:\\projects\\asd-gait-pipeline\\src\\asd_gait\\data\\real\\nonaug\\metadata.csv + C:\\projects\\asd-gait-pipeline\\src\\asd_gait\\data\\real\\aug\\metadata.csv",
+  "command": "C:\\projects\\asd-gait-pipeline\\venv\\Scripts\\asd-gait-run --source real",
   "package_versions": {
     "python": "3.13.14",
     "numpy": "2.5.4",
@@ -9,7 +9,7 @@
     "scikit-learn": "1.9.1",
     "joblib": "1.6.0",
     "xgboost": "3.4.1",
-    "torch": null
+    "torch": "2.15.0"
   },
   "xgboost_slot": {
     "estimator": "xgboost.XGBClassifier",
