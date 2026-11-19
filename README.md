@@ -1,1 +1,172 @@
-"# asd-gait-pipeline" 
+# asd-gait-pipeline
+
+Classifies autistic (ASD) and typically developing (TD) children from 3D skeletal gait recordings captured with a Kinect v2 (25 joints, 30 fps).
+
+The pipeline produces two separate results. They are never combined into a single verdict:
+
+- **Section 3.6.5: statistical group differences.** Each gait feature is tested for an ASD vs TD difference using the 100 original recordings (50 ASD, 50 TD).
+- **Section 3.6.6: classifier performance.** Four classical models are evaluated with nested cross-validation grouped by participant. They train on the augmented recordings and are scored on each held-out child's original recording.
+
+> **Screening only.** A positive prediction is a prompt for clinical assessment, not a diagnosis. Never use a model trained on synthetic data on real children.
+
+## Installation
+
+You need Python 3.10 or newer.
+
+```bash
+python -m venv venv
+source venv/Scripts/activate      # Windows (Git Bash); on macOS/Linux: source venv/bin/activate
+pip install -e ".[boost,excel,dev]"
+```
+
+Optional extras:
+
+| Extra   | Installs           | Needed for                                                    |
+|---------|--------------------|---------------------------------------------------------------|
+| `boost` | xgboost            | The XGBoost model. Required for a full run.                   |
+| `excel` | pandas, openpyxl   | Converting the `.xlsx` dataset                                |
+| `dev`   | pytest             | Running the tests                                             |
+| `fast`  | fastdtw            | 10–50x faster calculation of the left/right symmetry features |
+| `deep`  | torch              | The exploratory LSTM, GRU and ST-GCN models (`--deep`)        |
+
+## Quick start
+
+### With synthetic data
+
+No dataset is needed. This run is useful for checking that the installation works:
+
+```bash
+asd-gait-run --source synthetic
+```
+
+### With the real dataset
+
+**1. Convert the `.xlsx` recordings to CSV.** Run this once. Point `--dataset-root` at the folder that contains `Typical/` and `Autism/`:
+
+```bash
+python -m asd_gait.convert_xlsx_dataset --dataset-root "D:/path/to/Dataset"
+```
+
+This writes the CSVs to `src/asd_gait/data/real/`:
+
+```
+nonaug/<pid>.csv, nonaug/metadata.csv     100 original recordings
+aug/<pid>_v<k>.csv, aug/metadata.csv      700 augmented recordings (7 per child)
+```
+
+**2. Run the pipeline:**
+
+```bash
+asd-gait-run --source real
+```
+
+If no paths are given, it reads the converted data from step 1. To use data stored somewhere else, pass the paths explicitly:
+
+```bash
+asd-gait-run --source real --stats-metadata path/nonaug/metadata.csv \
+                           --train-metadata path/aug/metadata.csv
+asd-gait-run --source real --nonaug-root path/nonaug --aug-root path/aug
+```
+
+Other options:
+
+| Flag          | Effect                                                                                                                      |
+|---------------|-----------------------------------------------------------------------------------------------------------------------------|
+| `--use-cache` | Reuses `cache_stats.npz` and `cache_train.npz` instead of extracting the features again. Refused if the cache came from a different data source. |
+| `--deep`      | Also runs the exploratory deep models. Needs the `deep` extra and is slow.                                                  |
+
+Run commands from the project root. The cache files and outputs are written to the current folder.
+
+## Outputs
+
+Each run writes:
+
+| File                               | Contents                                                                                       |
+|------------------------------------|------------------------------------------------------------------------------------------------|
+| `run_manifest.json`                | All metrics, the configuration, random seeds and package versions, so the run can be reproduced |
+| `deployment_model.joblib`          | The final fitted model and its decision threshold                                              |
+| `deployment_model.meta.json`       | Model metadata, including the `deployable` flag                                                |
+| `cache_stats.npz`, `cache_train.npz` | Extracted features, reused by `--use-cache`                                                  |
+
+### The deployment check
+
+The selected model counts as **deployable** only if its pooled sensitivity, specificity and AUC-ROC are all at least **0.80**. These targets are set by `THRESHOLDS` in `config.py`.
+
+If any of the three falls short, the run still completes, but the model is saved with `deployable=false` and `asd-gait-predict` will refuse to use it.
+
+## Scoring new recordings
+
+```bash
+asd-gait-predict recording1.csv recording2.csv
+asd-gait-predict --model deployment_model.joblib data/new/*.csv
+```
+
+Each CSV holds one gait-cycle recording, with one row per frame and `<Joint>_X`, `<Joint>_Y`, `<Joint>_Z` columns for all 25 joints. The output for each recording is P(ASD) and a label based on the decision threshold saved with the model.
+
+To load a model that failed the deployment check, for inspection only, add `--allow-rejected-model`.
+
+## Method summary
+
+**Features (Step 3.6.1).** Each recording is smoothed (Savitzky-Golay filter) and resampled to 100 frames. 56 features are then extracted:
+
+- 7 spatiotemporal features: cycle time, cadence, stride length, step width, speed, and stance and swing percentages.
+- 32 joint-angle statistics: the range and SD of 16 angle signals.
+- 17 left/right symmetry features: DTW distances for 9 joint pairs and 8 joint angles.
+
+**Statistical tests (Section 3.6.5).** For each feature:
+
+- Groups are checked for normality with Shapiro-Wilk.
+- If both groups are normal, a Welch t-test is used with Cohen's d as the effect size. Otherwise a Mann-Whitney U test is used with rank-biserial r.
+- p-values are corrected for multiple comparisons with Benjamini-Hochberg (q = 0.05).
+- Effect sizes come with bootstrap 95% CIs.
+
+**Classifiers (Sections 3.6.2 to 3.6.6).**
+
+- **Models:** Logistic Regression, SVM (RBF kernel), Random Forest and XGBoost. Each pipeline removes constant features, standardises, then keeps the top features by ANOVA F-score. How many features to keep is tuned along with each model's hyperparameters.
+- **Cross-validation:** nested and grouped by participant, so no child is in both training and test data. There are 5 outer folds for estimating performance and 4 inner folds for tuning, choosing the algorithm and choosing the decision threshold.
+- **Decision threshold:** chosen to maximise Youden's J using training children only.
+- **Reported result:** the `SelectedByInnerCV` row. In each fold, the best algorithm is chosen by inner-CV AUC, so this row estimates the performance of the whole procedure.
+- **Pooled metrics:** results for all 100 held-out children are pooled, with 95% CIs from a bootstrap that resamples children.
+
+All settings are in [`src/asd_gait/config.py`](src/asd_gait/config.py): hyperparameter grids, random seeds, thresholds and the evaluation unit.
+
+## Project layout
+
+```
+src/asd_gait/
+  config.py                 settings, grids, seeds, thresholds
+  convert_xlsx_dataset.py   .xlsx dataset -> CSV + metadata
+  real_data_loader.py       loads CSV recordings
+  data_simulation.py        synthetic dataset
+  feature_extraction.py     56 gait features (Step 3.6.1)
+  feature_cache.py          saving and loading feature caches
+  stats_tests.py            Section 3.6.5 group-difference tests
+  cv_splits.py              participant-grouped CV splits with overlap checks
+  classical_models.py       the four models, nested CV and final model
+  deep_models.py            exploratory LSTM, GRU and ST-GCN
+  metrics.py                metrics, threshold choice and bootstrap CIs
+  diagnostics.py            data diagnostics
+  run_manifest.py           run_manifest.json and the deployment bundle
+  run_all.py                runs the full pipeline (asd-gait-run)
+  predict.py                scores new recordings (asd-gait-predict)
+tests/                      pytest suite
+```
+
+## Running parts of the pipeline
+
+```bash
+python -m asd_gait.feature_cache    # build a synthetic feature cache only
+python -m asd_gait.stats_tests      # Section 3.6.5 tests on an existing cache_stats.npz
+```
+
+Always use `python -m asd_gait.<module>`, not `python <file>.py`. Running a file directly breaks the package imports.
+
+## Tests
+
+```bash
+pytest                              # full suite (about 4 minutes)
+pytest tests/test_metrics.py        # one file
+pytest -k threshold -x              # tests matching "threshold"; stop at the first failure
+```
+
+The deep-model tests are skipped unless the `deep` extra is installed.

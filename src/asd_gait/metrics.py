@@ -50,8 +50,10 @@ def choose_threshold(y_true: np.ndarray, y_score: np.ndarray,
     predictions would be fitting to the test set and would invalidate
     every metric computed from them.
 
-    Candidates are the midpoints between observed scores, so the result
-    does not depend on the scale of the scores.
+    Candidates are the midpoints between adjacent observed scores, plus
+    0.0 and 1.0 at the ends. The scores are assumed to be probabilities
+    in [0, 1]: the end points and the tie-break towards
+    DECISION_THRESHOLD both depend on that scale.
 
     Why the tolerance: J is a step function of the cut-off computed from
     only a few dozen training children, so a whole plateau of cut-offs
@@ -126,7 +128,7 @@ def mean_ci_t(values: np.ndarray,
 
     Every metric summarised this way is a proportion, so the interval is
     clipped to `bounds` (pass None to leave it alone). Unclipped, the
-    normal approximation on k=5 folds (df=4, t=2.78) runs past 1.0
+    t interval on k=5 folds (df=4, t=2.78) runs past 1.0
     whenever a metric sits near its ceiling: a mean sensitivity of 0.98
     was being reported as [0.924, 1.036], which is not a value a
     sensitivity can take. Clipping does not make the interval honest -
@@ -166,7 +168,8 @@ def pooled_metrics_with_ci(y_true: np.ndarray, y_score: np.ndarray, groups: np.n
     together instead of treating them as independent.
 
     Returns {metric: {"value", "ci95_low", "ci95_high"}, "n_participants",
-    "n_rows"}."""
+    "n_rows", "decision_thresholds"}, where "decision_thresholds" is the
+    sorted list of distinct cut-offs applied to the pooled rows."""
     y_true = np.asarray(y_true)
     y_score = np.asarray(y_score)
     groups = np.asarray(groups)
@@ -250,8 +253,9 @@ def record_fold(res: dict, fold_record: dict, scored: dict, evaluation_unit: str
     the chosen evaluation unit, and every unit's predictions to the
     pooled out-of-fold store.
 
-    `threshold` is the cut-off this fold decided on (see
-    classical_models._tuned_threshold); it is stored on the fold record
+    `threshold` is the cut-off applied in this fold: chosen per fold by
+    classical_models._tuned_threshold for the classical models, or the
+    fixed DEEP_DECISION_THRESHOLD for deep_models.py. It is stored on the fold record
     and against every pooled prediction, so the pooled metrics can apply
     each fold's own cut-off and the manifest shows which ones were
     used."""

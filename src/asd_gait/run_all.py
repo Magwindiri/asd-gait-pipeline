@@ -10,11 +10,12 @@ reports without ever collapsing them into one verdict:
 
 Choose the data explicitly:
 
-  python run_all.py --source synthetic
-  python run_all.py --source real --stats-metadata data/nonaug/metadata.csv \\
-                                  --train-metadata data/aug/metadata.csv
-  python run_all.py --source real --nonaug-root data/nonaug --aug-root data/aug
-  python run_all.py --source real     (uses data/real/, written by convert_xlsx_dataset.py)
+  asd-gait-run --source synthetic
+  asd-gait-run --source real --stats-metadata data/nonaug/metadata.csv \\
+                             --train-metadata data/aug/metadata.csv
+  asd-gait-run --source real --nonaug-root data/nonaug --aug-root data/aug
+  asd-gait-run --source real     (uses src/asd_gait/data/real/, written by
+                                  python -m asd_gait.convert_xlsx_dataset)
 
 Other flags:
   --use-cache   reuse cache_stats.npz / cache_train.npz instead of

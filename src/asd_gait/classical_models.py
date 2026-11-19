@@ -122,7 +122,7 @@ def build_model_and_grid(name: str):
         if not ALLOW_XGBOOST_FALLBACK:
             raise ImportError(
                 "xgboost is not installed, but XGBoost is one of the four classifiers "
-                "reported in the thesis. Install it (pip install -r requirements.txt) "
+                "reported in the thesis. Install it (pip install -e \".[boost]\") "
                 "or, for a smoke test only, set ALLOW_XGBOOST_FALLBACK = True in config.py.")
         clf = HistGradientBoostingClassifier(random_state=SEEDS["model"])
         fallback_grid = {"clf__max_iter": CLASSICAL_GRIDS[name]["clf__n_estimators"],
