@@ -2,18 +2,25 @@
   "bundle_format": 2,
   "model_name": "XGBoost",
   "best_params": {
-    "clf__max_depth": 3,
+    "clf__max_depth": 6,
     "clf__n_estimators": 200,
-    "select__k": 30
+    "select__k": "all"
   },
   "data_source": "real: C:\\projects\\asd-gait-pipeline\\src\\asd_gait\\data\\real\\nonaug\\metadata.csv + C:\\projects\\asd-gait-pipeline\\src\\asd_gait\\data\\real\\aug\\metadata.csv",
   "trained_on": "all augmented recordings of every participant (not separately evaluated; see run_manifest.json SelectedByInnerCV for the procedure's estimate)",
   "threshold_check": {
-    "sensitivity_pass": true,
+    "sensitivity_pass": false,
     "specificity_pass": false,
-    "auc_roc_pass": true
+    "auc_roc_pass": false
   },
-  "decision_threshold": 0.5,
+  "deployable": false,
+  "rejected_because": [
+    "auc_roc_pass",
+    "sensitivity_pass",
+    "specificity_pass"
+  ],
+  "decision_threshold": 0.9861501455307007,
+  "threshold_selection": "youden_inner",
   "feature_names": [
     "gait_cycle_time_s",
     "cadence_steps_per_min",
@@ -72,7 +79,7 @@
     "symmetry_angle_HipAbduction",
     "symmetry_angle_ShoulderAbduction"
   ],
-  "feature_extraction_version": 2,
+  "feature_extraction_version": 3,
   "package_versions": {
     "python": "3.13.14",
     "numpy": "2.5.4",
@@ -82,5 +89,5 @@
     "xgboost": "3.4.1",
     "torch": "2.15.0"
   },
-  "saved_at": "2026-11-18T20:29:15+00:00"
+  "saved_at": "2026-11-18T23:47:39+00:00"
 }

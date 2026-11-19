@@ -4,7 +4,8 @@ predicted - never fitted."""
 import numpy as np
 import pytest
 
-from asd_gait.metrics import score_held_out, pooled_metrics_with_ci, labels_from_scores
+from asd_gait.metrics import (score_held_out, pooled_metrics_with_ci, labels_from_scores,
+                              fast_metrics)
 
 
 def _setup():
@@ -67,3 +68,26 @@ def test_fast_metrics_match_sklearn_versions():
         b = fold_metrics(y, labels_from_scores(s), s)
         for k in a:
             assert np.isclose(a[k], b[k]), k
+
+
+def test_pooled_metrics_apply_each_folds_own_threshold():
+    """Pooled out-of-fold predictions come from five outer folds, each
+    with its own cut-off, so the threshold travels with the row."""
+    y = np.array([0, 0, 1, 1, 0, 0, 1, 1])
+    score = np.array([0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8])
+    # first four rows came from a fold that chose 0.25, the rest from one that chose 0.65
+    thresholds = np.array([0.25] * 4 + [0.65] * 4)
+    pooled = pooled_metrics_with_ci(y, score, np.arange(8), thresholds, n_boot=50)
+    assert pooled["decision_thresholds"] == [0.25, 0.65]
+    expected = fast_metrics(y, score, thresholds)
+    assert pooled["sensitivity"]["value"] == expected["sensitivity"]
+    assert pooled["specificity"]["value"] == expected["specificity"]
+    # and that is not what a single cut-off would have given
+    assert pooled["sensitivity"]["value"] != fast_metrics(y, score, 0.5)["sensitivity"]
+
+
+def test_pooled_metrics_default_to_the_fixed_threshold():
+    y = np.array([0, 0, 1, 1])
+    score = np.array([0.2, 0.4, 0.6, 0.8])
+    pooled = pooled_metrics_with_ci(y, score, np.arange(4), n_boot=25)
+    assert pooled["decision_thresholds"] == [0.5]

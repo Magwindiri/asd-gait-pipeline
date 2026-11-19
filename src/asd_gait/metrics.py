@@ -20,16 +20,63 @@ from sklearn.metrics import (
     accuracy_score, precision_score, f1_score, roc_auc_score, confusion_matrix,
 )
 
-from asd_gait.config import DECISION_THRESHOLD, EVAL_BOOTSTRAP_N, SEEDS, EVALUATION_UNITS
+from asd_gait.config import (DECISION_THRESHOLD, EVAL_BOOTSTRAP_N, SEEDS,
+                            EVALUATION_UNITS, THRESHOLD_J_TOLERANCE as J_TOLERANCE)
 
 METRIC_NAMES = ("accuracy", "sensitivity", "specificity", "precision", "f1", "auc_roc")
 
 
-def labels_from_scores(y_score: np.ndarray, threshold: float = DECISION_THRESHOLD) -> np.ndarray:
+def labels_from_scores(y_score: np.ndarray, threshold=DECISION_THRESHOLD) -> np.ndarray:
     """P(ASD) -> 0/1 label. Every model is thresholded the same way here;
     estimator.predict() is NOT used, because for SVC(probability=True) it
-    follows the decision function and can disagree with predict_proba."""
-    return (np.asarray(y_score) >= threshold).astype(int)
+    follows the decision function and can disagree with predict_proba.
+
+    `threshold` may be a single cut-off or one per row: pooled
+    out-of-fold predictions carry the threshold of the outer fold that
+    produced them, because each fold chooses its own."""
+    return (np.asarray(y_score) >= np.asarray(threshold)).astype(int)
+
+
+def choose_threshold(y_true: np.ndarray, y_score: np.ndarray,
+                    j_tolerance: float = J_TOLERANCE) -> float:
+    """The cut-off on `y_score` that maximises Youden's J
+    (sensitivity + specificity - 1), taking the least extreme of the
+    cut-offs that are effectively tied for best.
+
+    Section 3.6.6 asks for sensitivity AND specificity >= 0.80, so the
+    operating point has to balance the two instead of sitting at a fixed
+    0.5. It must be chosen from TRAINING children only - see
+    classical_models._tuned_threshold(); choosing it from the held-out
+    predictions would be fitting to the test set and would invalidate
+    every metric computed from them.
+
+    Candidates are the midpoints between observed scores, so the result
+    does not depend on the scale of the scores.
+
+    Why the tolerance: J is a step function of the cut-off computed from
+    only a few dozen training children, so a whole plateau of cut-offs
+    shares the maximum and the arg-max alone is unstable - on nearly
+    separable data it wanders out to 0.003, which generalises badly even
+    though it is optimal in-sample. Among the candidates within
+    `j_tolerance` of the best J, the one nearest DECISION_THRESHOLD is
+    taken: the least extreme operating point that the training children
+    cannot distinguish from the best one. That also makes the choice
+    deterministic. j_tolerance=0 restores the plain arg-max."""
+    y_true = np.asarray(y_true)
+    y_score = np.asarray(y_score, dtype=float)
+    pos = y_true == 1
+    n_pos, n_neg = int(pos.sum()), int((~pos).sum())
+    if n_pos == 0 or n_neg == 0:
+        return float(DECISION_THRESHOLD)
+    seen = np.unique(y_score)
+    if len(seen) < 2:
+        return float(DECISION_THRESHOLD)
+    cuts = np.concatenate([[0.0], (seen[:-1] + seen[1:]) / 2.0, [1.0]])
+    predicted = y_score[None, :] >= cuts[:, None]
+    youden_j = (predicted[:, pos].sum(axis=1) / n_pos
+                - predicted[:, ~pos].sum(axis=1) / n_neg)
+    tied = np.flatnonzero(youden_j >= youden_j.max() - j_tolerance)
+    return float(cuts[tied[np.argmin(np.abs(cuts[tied] - DECISION_THRESHOLD))]])
 
 
 def fold_metrics(y_true: np.ndarray, y_pred: np.ndarray, y_score: np.ndarray) -> dict:
@@ -49,10 +96,12 @@ def fold_metrics(y_true: np.ndarray, y_pred: np.ndarray, y_score: np.ndarray) ->
 
 
 def fast_metrics(y_true: np.ndarray, y_score: np.ndarray,
-                 threshold: float = DECISION_THRESHOLD) -> dict:
+                 threshold=DECISION_THRESHOLD) -> dict:
     """Same six metrics as fold_metrics(), in plain numpy (AUC via the
     rank-sum identity, ties averaged). Used inside the bootstrap, where the
-    sklearn versions' input validation would dominate the run time."""
+    sklearn versions' input validation would dominate the run time.
+
+    `threshold` may be a single cut-off or one per row."""
     y_true = np.asarray(y_true)
     y_score = np.asarray(y_score)
     y_pred = y_score >= threshold
@@ -70,13 +119,26 @@ def fast_metrics(y_true: np.ndarray, y_score: np.ndarray,
             "precision": prec, "f1": f1, "auc_roc": auc}
 
 
-def mean_ci_t(values: np.ndarray) -> tuple[float, float, float]:
+def mean_ci_t(values: np.ndarray,
+              bounds: tuple[float, float] | None = (0.0, 1.0)) -> tuple[float, float, float]:
     """Mean and an approximate 95% CI using the t-distribution with
-    (k-1) degrees of freedom, per the spec (outer k=5 -> df=4)."""
+    (k-1) degrees of freedom, per the spec (outer k=5 -> df=4).
+
+    Every metric summarised this way is a proportion, so the interval is
+    clipped to `bounds` (pass None to leave it alone). Unclipped, the
+    normal approximation on k=5 folds (df=4, t=2.78) runs past 1.0
+    whenever a metric sits near its ceiling: a mean sensitivity of 0.98
+    was being reported as [0.924, 1.036], which is not a value a
+    sensitivity can take. Clipping does not make the interval honest -
+    five folds simply cannot support a tight one - which is why the
+    threshold check uses the pooled participant bootstrap instead."""
     mean = float(values.mean())
     sem = float(values.std(ddof=1) / np.sqrt(len(values)))
     tcrit = scipy_stats.t.ppf(0.975, df=len(values) - 1)
-    return mean, mean - tcrit * sem, mean + tcrit * sem
+    lo, hi = mean - tcrit * sem, mean + tcrit * sem
+    if bounds is not None:
+        lo, hi = max(lo, bounds[0]), min(hi, bounds[1])
+    return mean, lo, hi
 
 
 def summarise_folds(fold_metric_dicts: list[dict], metric_names=METRIC_NAMES) -> dict:
@@ -92,6 +154,7 @@ def summarise_folds(fold_metric_dicts: list[dict], metric_names=METRIC_NAMES) ->
 
 
 def pooled_metrics_with_ci(y_true: np.ndarray, y_score: np.ndarray, groups: np.ndarray,
+                           thresholds=DECISION_THRESHOLD,
                            n_boot: int = EVAL_BOOTSTRAP_N,
                            seed: int = SEEDS["bootstrap_eval"]) -> dict:
     """Metrics on pooled out-of-fold predictions plus a 95% percentile CI.
@@ -107,7 +170,10 @@ def pooled_metrics_with_ci(y_true: np.ndarray, y_score: np.ndarray, groups: np.n
     y_true = np.asarray(y_true)
     y_score = np.asarray(y_score)
     groups = np.asarray(groups)
-    point = fold_metrics(y_true, labels_from_scores(y_score), y_score)
+    # one threshold per row: pooled predictions come from several outer
+    # folds and each fold chooses its own cut-off
+    thr = np.broadcast_to(np.asarray(thresholds, dtype=float), y_true.shape)
+    point = fold_metrics(y_true, labels_from_scores(y_score, thr), y_score)
 
     ids = np.unique(groups)
     rows_of = {g: np.flatnonzero(groups == g) for g in ids}
@@ -121,7 +187,7 @@ def pooled_metrics_with_ci(y_true: np.ndarray, y_score: np.ndarray, groups: np.n
         pick = np.concatenate([rng.choice(ids_asd, len(ids_asd), replace=True),
                                rng.choice(ids_td, len(ids_td), replace=True)])
         idx = np.concatenate([rows_of[g] for g in pick])
-        m = fast_metrics(y_true[idx], y_score[idx])
+        m = fast_metrics(y_true[idx], y_score[idx], thr[idx])
         for k in METRIC_NAMES:
             boot[k][b] = m[k]
 
@@ -131,6 +197,7 @@ def pooled_metrics_with_ci(y_true: np.ndarray, y_score: np.ndarray, groups: np.n
         out[k] = {"value": float(point[k]), "ci95_low": float(lo), "ci95_high": float(hi)}
     out["n_participants"] = int(len(ids))
     out["n_rows"] = int(len(y_true))
+    out["decision_thresholds"] = [float(t) for t in np.unique(thr)]
     return out
 
 
@@ -139,7 +206,7 @@ def pooled_metrics_with_ci(y_true: np.ndarray, y_score: np.ndarray, groups: np.n
 # ---------------------------------------------------------------------
 def empty_oof(have_originals: bool) -> dict:
     units = [u for u in EVALUATION_UNITS if u != "original" or have_originals]
-    return {u: {"pid": [], "y": [], "score": []} for u in units}
+    return {u: {"pid": [], "y": [], "score": [], "threshold": []} for u in units}
 
 
 def score_held_out(predict_fn, X: np.ndarray, groups: np.ndarray, test_idx: np.ndarray,
@@ -177,18 +244,28 @@ def score_held_out(predict_fn, X: np.ndarray, groups: np.ndarray, test_idx: np.n
     return out
 
 
-def record_fold(res: dict, fold_record: dict, scored: dict, evaluation_unit: str) -> None:
+def record_fold(res: dict, fold_record: dict, scored: dict, evaluation_unit: str,
+                threshold: float = DECISION_THRESHOLD) -> None:
     """Adds one outer fold to a model's result dict: the fold's metrics in
     the chosen evaluation unit, and every unit's predictions to the
-    pooled out-of-fold store."""
+    pooled out-of-fold store.
+
+    `threshold` is the cut-off this fold decided on (see
+    classical_models._tuned_threshold); it is stored on the fold record
+    and against every pooled prediction, so the pooled metrics can apply
+    each fold's own cut-off and the manifest shows which ones were
+    used."""
+    threshold = float(threshold)
     ids, y_true, score = scored[evaluation_unit]
-    fold_record.update(fold_metrics(y_true, labels_from_scores(score), score))
+    fold_record["decision_threshold"] = threshold
+    fold_record.update(fold_metrics(y_true, labels_from_scores(score, threshold), score))
     res["folds"].append(fold_record)
     for unit, (u_ids, u_y, u_score) in scored.items():
         if unit in res["oof"]:
             res["oof"][unit]["pid"].extend(u_ids)
             res["oof"][unit]["y"].extend(u_y)
             res["oof"][unit]["score"].extend(u_score)
+            res["oof"][unit]["threshold"].extend([threshold] * len(u_ids))
 
 
 if __name__ == "__main__":
@@ -200,3 +277,4 @@ if __name__ == "__main__":
     print("fold_metrics:", {k: round(v, 3) for k, v in m.items()})
     pooled = pooled_metrics_with_ci(y_true, y_score, np.arange(20), n_boot=200)
     print("pooled auc_roc:", pooled["auc_roc"])
+    print("chosen threshold:", choose_threshold(y_true, y_score))

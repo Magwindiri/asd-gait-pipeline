@@ -34,4 +34,5 @@ tests/test_nested_cv_integration.py
 tests/test_predict.py
 tests/test_real_data_loader.py
 tests/test_run_all.py
+tests/test_run_manifest.py
 tests/test_stats_tests.py

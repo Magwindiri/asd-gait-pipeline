@@ -4,7 +4,8 @@ Fixed order per recording: skeleton-size normalisation -> noise reduction
 (Savitzky-Golay) -> temporal normalisation (cubic spline to 100 frames).
 From the normalised sequence, derive 56 hand-crafted features (7
 spatiotemporal/velocity-acceleration parameters, 32 joint-angle
-statistics, 17 bilateral-symmetry DTW distances) for the classical models,
+statistics, 17 bilateral-symmetry DTW distances, measured after
+reflecting the right side onto the left) for the classical models,
 and separately keep the normalised 100-frame coordinate sequence itself
 for the exploratory recurrent/graph models, which skip the hand-crafted
 step entirely.
@@ -169,14 +170,87 @@ def joint_angle_statistics(angles_norm: np.ndarray) -> np.ndarray:
     return np.array(feats)
 
 
+# ---------------------------------------------------------------------
+# body-centred frame (used by the bilateral symmetry features)
+# ---------------------------------------------------------------------
+def _unit(vec: np.ndarray, fallback: tuple[float, float, float]) -> np.ndarray:
+    """Row-wise unit vectors of an (n_frames, 3) array; rows too short to
+    have a direction (badly tracked frames) fall back to `fallback`."""
+    norm = np.linalg.norm(vec, axis=1, keepdims=True)
+    ok = norm > 1e-8
+    return np.where(ok, vec / np.where(ok, norm, 1.0), np.asarray(fallback, dtype=float))
+
+
+def body_frame(seq: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Per-frame body frame of an (n_frames, N_JOINTS, 3) sequence, as
+    (origin, lateral, vertical, anterior) arrays of shape (n_frames, 3).
+
+      origin   - SpineBase.
+      vertical - SpineBase -> SpineShoulder, the trunk axis.
+      lateral  - the trunk's transverse axis, pointing left -> right: the
+                 shoulder line AND the hip line summed, then orthogonalised
+                 against `vertical`. Summing the two is steadier than either
+                 alone, and it keeps every bilateral pair informative: taken
+                 from the shoulder line only, the shoulder pair's own
+                 anterior coordinate would be zero by construction.
+      anterior - vertical x lateral.
+
+    Expressing a joint in this frame makes the symmetry features
+    independent of where the child stood and which way they faced -
+    which raw camera coordinates are not."""
+    origin = seq[:, J["SpineBase"], :]
+    vertical = _unit(seq[:, J["SpineShoulder"], :] - origin, fallback=(0.0, 1.0, 0.0))
+    lateral = ((seq[:, J["ShoulderRight"], :] - seq[:, J["ShoulderLeft"], :])
+               + (seq[:, J["HipRight"], :] - seq[:, J["HipLeft"], :]))
+    lateral = lateral - np.sum(lateral * vertical, axis=1, keepdims=True) * vertical
+    lateral = _unit(lateral, fallback=(1.0, 0.0, 0.0))
+    anterior = np.cross(vertical, lateral)
+    return origin, lateral, vertical, anterior
+
+
+def in_body_frame(seq: np.ndarray, joint: str, frame: tuple, mirror: bool = False) -> np.ndarray:
+    """One joint's trajectory as (n_frames, 3) body-frame coordinates
+    [lateral, vertical, anterior], given the output of body_frame().
+
+    mirror=True negates the lateral coordinate, i.e. reflects the joint
+    across the child's own sagittal plane - which is what turns a
+    left/right comparison into a symmetry measure."""
+    origin, lateral, vertical, anterior = frame
+    delta = seq[:, J[joint], :] - origin
+    lat = np.sum(delta * lateral, axis=1)
+    return np.stack([-lat if mirror else lat,
+                     np.sum(delta * vertical, axis=1),
+                     np.sum(delta * anterior, axis=1)], axis=1)
+
+
 def bilateral_symmetry_features(coords_norm: np.ndarray, angles_norm: np.ndarray) -> np.ndarray:
-    """17 features: DTW distance between left/right trajectories for the
-    9 bilateral joint pairs (3D position) + 8 bilateral angle pairs
-    (1D angle signal)."""
+    """17 features: for each of the 9 bilateral joint pairs, the DTW
+    distance between the left trajectory and the MIRRORED right
+    trajectory, both in body-frame coordinates; then, for each of the 8
+    bilateral angle pairs, the DTW distance between the left and right
+    angle signals (1D angles need no frame - they are already
+    side-independent).
+
+    Mirroring the right side across the sagittal plane is what makes
+    these symmetry measures: a perfectly mirror-symmetric recording
+    scores 0, so the feature reflects only how unlike the two sides move.
+    DTW absorbs the remaining temporal offset between the sides (normal
+    gait is antiphase).
+
+    Taking the DTW distance between the RAW left and right coordinates
+    instead - as this function did until the symmetry features were
+    rebuilt - does not measure symmetry at all. The two joints sit on
+    opposite sides of the body, so the distance is dominated by the fixed
+    gap between them: on the Kinect dataset the old features correlated
+    0.988-0.9999 with that gap, which made them body-proportion measures
+    (and camera-orientation dependent). Caches, manifests and deployment
+    bundles built before this change are not comparable - see
+    CACHE_VERSION in feature_cache.py."""
+    frame = body_frame(coords_norm)
     feats = []
     for left_name, right_name in BILATERAL_JOINT_PAIRS:
-        l_traj = coords_norm[:, J[left_name], :]
-        r_traj = coords_norm[:, J[right_name], :]
+        l_traj = in_body_frame(coords_norm, left_name, frame)
+        r_traj = in_body_frame(coords_norm, right_name, frame, mirror=True)
         feats.append(_dtw_distance(l_traj, r_traj))
     for i in range(8):
         l_ang = angles_norm[:, 2 * i]

@@ -39,6 +39,7 @@ from asd_gait.config import (DEEP_GRIDS, N_JOINTS, J, SEEDS, DEEP_EPOCHS, DEEP_B
 from asd_gait.cv_splits import outer_splits, checked_inner_splits
 from asd_gait.metrics import (summarise_folds, pooled_metrics_with_ci, score_held_out,
                      record_fold, empty_oof)
+from asd_gait.config import DECISION_THRESHOLD as DEEP_DECISION_THRESHOLD
 
 torch = torch if _HAVE_TORCH else None
 
@@ -244,15 +245,21 @@ def nested_cv_deep(name: str, S: np.ndarray, y: np.ndarray, groups: np.ndarray,
         res["loss_history"].append(history)
         scored = score_held_out(lambda Z: _predict_proba(final_model, Z),
                                 X_all, groups, test_idx, y, X_orig, pid_orig)
+        # these models are an exploratory comparison and are not eligible for
+        # deployment, so they keep the fixed cut-off rather than tuning one per
+        # fold the way classical_models.py does. The manifest records which
+        # threshold each fold used, so the two families stay comparable on AUC
+        # and distinguishable on the threshold-dependent metrics.
         record_fold(res, {"best_params": best_params, "inner_cv_auc": mean_auc[best_ci]},
-                    scored, evaluation_unit)
+                    scored, evaluation_unit, DEEP_DECISION_THRESHOLD)
 
     res["summary"] = summarise_folds(res["folds"])
     res["pooled"] = {}
     for unit, d in res["oof"].items():
         res["oof"][unit] = {k: np.asarray(v) for k, v in d.items()}
         d = res["oof"][unit]
-        res["pooled"][unit] = pooled_metrics_with_ci(d["y"], d["score"], d["pid"])
+        res["pooled"][unit] = pooled_metrics_with_ci(d["y"], d["score"], d["pid"],
+                                                     d["threshold"])
     res["evaluation_unit"] = evaluation_unit
     return res
 

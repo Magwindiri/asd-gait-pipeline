@@ -109,7 +109,35 @@ SEEDS = {
 THRESHOLDS = {"sensitivity": 0.80, "specificity": 0.80, "auc_roc": 0.80}
 
 # Probability cut-off that turns a predicted P(ASD) into a class label.
+# Also the fallback whenever a threshold cannot be chosen from data (a
+# training partition with only one class, say).
 DECISION_THRESHOLD = 0.5
+
+# How that cut-off is arrived at for the Section 3.6.6 classifiers.
+#   "youden_inner" - chosen inside each outer fold from the TRAINING
+#                    children only, by inner-CV predictions in the
+#                    evaluation unit, as the cut-off maximising Youden's J
+#                    (sensitivity + specificity - 1). Choosing the
+#                    operating point is then part of the procedure the
+#                    nested CV estimates, exactly like choosing the model.
+#   "fixed"        - always DECISION_THRESHOLD.
+# "fixed" was the earlier behaviour and it is why a fold could score
+# AUC-ROC 0.98 with a specificity of 0.20: the ranking was good and the
+# cut-off simply sat in the wrong place. The thesis asks for sensitivity
+# AND specificity >= 0.80, which a single fixed cut-off cannot be expected
+# to deliver, so the default is to tune it. Switching this changes the
+# reported metrics - rerun the pipeline after changing it.
+THRESHOLD_SELECTION = "youden_inner"
+THRESHOLD_SELECTIONS = ("fixed", "youden_inner")
+
+# How far below the best Youden's J a candidate cut-off may sit and still
+# count as tied with it. J is a step function of the cut-off estimated
+# from a few dozen training children, so a plateau of cut-offs shares the
+# maximum; among the tied ones the least extreme (nearest
+# DECISION_THRESHOLD) is taken, because the plain arg-max wanders out to
+# cut-offs like 0.003 that are optimal in-sample and generalise badly.
+# Set to 0.0 for the plain arg-max.
+THRESHOLD_J_TOLERANCE = 0.01
 
 # Unit of evaluation for every Section 3.6.6 metric. The model only ever
 # TRAINS on augmented recordings, but it is SCORED on the held-out

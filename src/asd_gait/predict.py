@@ -27,7 +27,14 @@ from asd_gait.real_data_loader import load_skeleton_sequence
 MIN_FRAMES = 15  # below this the Savitzky-Golay filter and spline are unreliable
 
 
-def load_bundle(path: str) -> dict:
+def load_bundle(path: str, allow_rejected: bool = False) -> dict:
+    """Loads a bundle and refuses it unless it is safe to score with.
+
+    A bundle whose metadata says deployable=false failed the Section
+    3.6.6 threshold check, so it must not be used on children;
+    allow_rejected=True loads it anyway, for inspection only. A bundle
+    with no `deployable` field predates the check and is treated the same
+    way."""
     bundle = joblib.load(path)
     if not isinstance(bundle, dict) or "estimator" not in bundle:
         raise ValueError(f"{path} is not a model bundle written by this version of run_all.py; "
@@ -38,6 +45,12 @@ def load_bundle(path: str) -> dict:
     if meta.get("feature_extraction_version") != CACHE_VERSION:
         raise ValueError("The saved model was trained with a different feature-extraction version; "
                          "re-run run_all.py.")
+    if meta.get("deployable") is not True and not allow_rejected:
+        failed = ", ".join(meta.get("rejected_because") or ["threshold check not recorded"])
+        raise ValueError(
+            f"This model is not deployable: it failed the Section 3.6.6 threshold check "
+            f"({failed}), so it must not be used to score children. Pass "
+            f"--allow-rejected-model to load it for inspection only.")
     return bundle
 
 
@@ -59,14 +72,25 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("csv", nargs="+", help="per-frame skeleton CSV(s)")
     parser.add_argument("--model", default="deployment_model.joblib")
+    parser.add_argument("--allow-rejected-model", action="store_true",
+                        help="score with a model that failed the threshold check "
+                             "(inspection only - never for real children)")
     args = parser.parse_args(argv)
 
-    bundle = load_bundle(args.model)
+    try:
+        bundle = load_bundle(args.model, allow_rejected=args.allow_rejected_model)
+    except ValueError as exc:
+        print(f"{args.model}: NOT USABLE - {exc}")
+        return 1
     meta = bundle["meta"]
     print(f"model: {meta['model_name']}  data source: {meta['data_source']}  "
           f"threshold: {meta['decision_threshold']}")
     if meta["data_source"] == "synthetic":
         print("WARNING: this model was trained on SYNTHETIC data - demonstration only.")
+    if meta.get("deployable") is not True:
+        print("WARNING: this model FAILED the threshold check "
+              f"({', '.join(meta.get('rejected_because') or ['not recorded'])}) - "
+              "inspection only, not for use on children.")
     status = 0
     for path in args.csv:
         try:

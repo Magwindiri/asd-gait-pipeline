@@ -47,7 +47,9 @@ def package_versions() -> dict:
 
 def config_snapshot() -> dict:
     keys = ("OUTER_K", "INNER_K", "SEEDS", "CLASSICAL_GRIDS", "SELECT_K_GRID", "DEEP_GRIDS",
-            "THRESHOLDS", "DECISION_THRESHOLD", "EVALUATION_UNIT", "THRESHOLD_BASIS",
+            "THRESHOLDS", "DECISION_THRESHOLD", "THRESHOLD_SELECTION",
+            "THRESHOLD_J_TOLERANCE",
+            "EVALUATION_UNIT", "THRESHOLD_BASIS",
             "EVAL_BOOTSTRAP_N", "FDR_Q", "BOOTSTRAP_N", "COHENS_D_MODERATE",
             "RANK_BISERIAL_MODERATE", "ALPHA_NORMALITY", "STATS_DERIVED_FEATURES",
             "N_FRAMES_NORM", "SG_WINDOW", "SG_POLYORDER", "DEEP_EPOCHS", "DEEP_BATCH_SIZE",
@@ -75,6 +77,7 @@ def _jsonable(obj):
 def _model_block(res: dict) -> dict:
     return {
         "evaluation_unit": res["evaluation_unit"],
+        "threshold_selection": res.get("threshold_selection", "fixed"),
         "pooled": res["pooled"],
         "fold_summary": {m: {k: v for k, v in vals.items() if k != "per_fold"}
                          for m, vals in res["summary"].items()},
@@ -83,15 +86,30 @@ def _model_block(res: dict) -> dict:
 
 
 def _stats_block(stats_results: list[dict]) -> dict:
+    """Section 3.6.5 for the manifest.
+
+    The per-feature Shapiro-Wilk p-values are kept, not just the name of
+    the test they selected: the method is "Shapiro-Wilk -> Welch t or
+    Mann-Whitney U", so a reader has to be able to see which branch each
+    feature took and how close the call was. `tests_used` counts the
+    branches, which makes it obvious when one of them never ran."""
     from asd_gait.stats_tests import H1_LABEL, DERIVED_LABEL
     tested = [r for r in stats_results if r["verdict"] != DERIVED_LABEL]
+    tests_used = {}
+    for r in tested:
+        tests_used[r["test_name"]] = tests_used.get(r["test_name"], 0) + 1
     return {
         "n_features_tested": len(tested),
         "n_features_h1": sum(r["verdict"] == H1_LABEL for r in tested),
         "effect_size_sign": "positive = ASD > TD",
+        "alpha_normality": config.ALPHA_NORMALITY,
+        "tests_used": tests_used,
+        "n_features_normal_in_both_groups": sum(bool(r.get("both_normal")) for r in tested),
         "features": [{k: r[k] for k in ("feature", "verdict", "test_name", "p_value",
                                          "p_value_fdr", "effect_name", "effect_size",
-                                         "effect_ci_low", "effect_ci_high", "derived_from")
+                                         "effect_ci_low", "effect_ci_high",
+                                         "moderate_threshold", "shapiro_p_asd",
+                                         "shapiro_p_td", "both_normal", "derived_from")
                       if k in r} for r in stats_results],
     }
 
@@ -120,9 +138,22 @@ def write_manifest(*, data_source: str, stats_results: list[dict], clf_results: 
     }
     if augmentation is not None:
         manifest["augmentation_diagnostics"] = augmentation
-    if deep_results is not None:
+    if deep_results:
         manifest["exploratory_deep_models"] = {
-            n: {**_model_block(r), "loss_history": r["loss_history"]} for n, r in deep_results.items()}
+            "run": True,
+            "models": {n: {**_model_block(r), "loss_history": r["loss_history"]}
+                       for n, r in deep_results.items()},
+        }
+    else:
+        # recorded explicitly: an absent key reads as "not applicable", and a
+        # reader should not have to infer from a missing section that the
+        # LSTM / GRU / ST-GCN comparison simply was not asked for
+        manifest["exploratory_deep_models"] = {
+            "run": False,
+            "models": None,
+            "note": "not run: the --deep flag was not given. This is not a result about "
+                    "the deep models - they were not evaluated on this run.",
+        }
     manifest = _jsonable(manifest)
     Path(path).write_text(json.dumps(manifest, indent=2))
     return manifest
@@ -132,9 +163,19 @@ def save_deployment_artifact(final_model: dict, thresh: dict, data_source: str,
                              model_path: str | Path = DEFAULT_MODEL_PATH,
                              meta_path: str | Path = DEFAULT_MODEL_META_PATH) -> dict:
     """Saves the fitted pipeline together with what is needed to use it:
-    feature names (the input contract), decision threshold and provenance."""
+    feature names (the input contract), decision threshold and provenance.
+
+    A model that did not pass the Section 3.6.6 threshold check is still
+    written - it is wanted for inspection, and writing nothing would
+    leave a passing bundle from an earlier run lying around looking
+    current - but its metadata carries deployable=false and the reason,
+    and predict.py refuses to score with it unless explicitly overridden.
+    The bundle used to be written as deployable whatever the check said,
+    which is how a model with a pooled specificity of 0.56 against a
+    target of 0.80 came to be saved as the deployment model."""
     from asd_gait.feature_extraction import FEATURE_NAMES
     from asd_gait.feature_cache import CACHE_VERSION
+    rejected_because = sorted(k for k, passed in thresh.items() if not passed)
     meta = {
         "bundle_format": BUNDLE_FORMAT,
         "model_name": final_model["name"],
@@ -143,7 +184,11 @@ def save_deployment_artifact(final_model: dict, thresh: dict, data_source: str,
         "trained_on": "all augmented recordings of every participant (not separately evaluated; "
                       "see run_manifest.json SelectedByInnerCV for the procedure's estimate)",
         "threshold_check": thresh,
-        "decision_threshold": config.DECISION_THRESHOLD,
+        "deployable": not rejected_because,
+        "rejected_because": rejected_because,
+        "decision_threshold": float(final_model.get("decision_threshold",
+                                                    config.DECISION_THRESHOLD)),
+        "threshold_selection": final_model.get("threshold_selection", "fixed"),
         "feature_names": list(FEATURE_NAMES),
         "feature_extraction_version": CACHE_VERSION,
         "package_versions": package_versions(),

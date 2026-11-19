@@ -30,7 +30,8 @@ import argparse
 import sys
 from pathlib import Path
 
-from asd_gait.config import THRESHOLDS, EVALUATION_UNIT, THRESHOLD_BASIS, DECISION_THRESHOLD
+from asd_gait.config import (THRESHOLDS, EVALUATION_UNIT, THRESHOLD_BASIS, DECISION_THRESHOLD,
+                             THRESHOLD_SELECTION)
 from asd_gait.feature_cache import (build_feature_caches, save_caches, load_stats_cache,
                            load_train_cache, caches_exist)
 from asd_gait.stats_tests import run_group_difference_tests, summarise
@@ -167,16 +168,22 @@ def print_section_366(X_train, y_train_str, pid_train, X_orig, pid_orig):
               f"spec {_fmt(p['specificity'])}  AUC {_fmt(p['auc_roc'])}")
 
     thresh = check_thresholds(sel[EVALUATION_UNIT])
-    print(f"\nThreshold check ({SELECTED}, pooled, basis = {THRESHOLD_BASIS}, "
-          f"decision threshold P(ASD) >= {DECISION_THRESHOLD}; targets {THRESHOLDS}):")
+    per_fold = [round(f["decision_threshold"], 3) for f in results[SELECTED]["folds"]]
+    print(f"\nDecision threshold: {THRESHOLD_SELECTION}"
+          + (f" (fixed at {DECISION_THRESHOLD})" if THRESHOLD_SELECTION == "fixed"
+             else f"; chosen per outer fold from training children only: {per_fold}"))
+    print(f"Threshold check ({SELECTED}, pooled, basis = {THRESHOLD_BASIS}; "
+          f"targets {THRESHOLDS}):")
     for k, v in thresh.items():
         print(f"  {k}: {'PASS' if v else 'FAIL'}")
     print("Logistic Regression (interpretable baseline): AUC-ROC "
           f"{_fmt(results['LogisticRegression']['pooled'][EVALUATION_UNIT]['auc_roc'])}")
 
-    final = fit_final_model(X_train, y_train, pid_train)
+    final = fit_final_model(X_train, y_train, pid_train, X_orig=X_orig, pid_orig=pid_orig)
     print(f"\nFinal model: {display_name(final['name'])} with {final['best_params']}, chosen by "
-          "the same inner-CV rule on all children and refitted on all augmented recordings. "
+          "the same inner-CV rule on all children and refitted on all augmented recordings; "
+          f"decision threshold P(ASD) >= {final['decision_threshold']:.3f} "
+          f"({final['threshold_selection']}). "
           f"Its expected performance is the {SELECTED} estimate above; the refitted model "
           "itself is not separately evaluated.")
     return results, final, thresh
@@ -215,8 +222,13 @@ def main(argv=None):
     write_manifest(data_source=source, stats_results=stats_results, clf_results=clf_results,
                    final_model=final, thresh=thresh, xgboost_status=xgboost_status(),
                    augmentation=aug, deep_results=deep_results)
-    save_deployment_artifact(final, thresh, data_source=source)
+    model_meta = save_deployment_artifact(final, thresh, data_source=source)
     print("\nWrote run_manifest.json, deployment_model.joblib and deployment_model.meta.json.")
+    if not model_meta["deployable"]:
+        print("WARNING: the threshold check FAILED ("
+              + ", ".join(model_meta["rejected_because"])
+              + "). The saved bundle is marked deployable=false and predict.py will refuse "
+                "it; --allow-rejected-model loads it for inspection only.")
     print("Done. Section 3.6.5 and Section 3.6.6 are reported independently - neither is "
           "combined into a single verdict.")
 

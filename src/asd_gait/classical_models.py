@@ -16,6 +16,17 @@ config.EVALUATION_UNIT (default: each held-out child's original,
 non-augmented recording, which is what the model would receive in use).
 The two alternative units are recorded too, for comparison.
 
+The decision threshold
+----------------------
+config.THRESHOLD_SELECTION decides the cut-off that turns P(ASD) into a
+label. With "youden_inner" (the default) each outer fold picks its own,
+from inner-CV predictions on its TRAINING children in the evaluation
+unit - never from the held-out children, which would be fitting to the
+test set. The cut-off is therefore part of the procedure the nested CV
+estimates, like the hyperparameters and the algorithm. With "fixed" the
+constant config.DECISION_THRESHOLD is used instead, which is what
+produced folds with AUC-ROC 0.98 and specificity 0.20.
+
 How the final model is chosen
 -----------------------------
 Choosing the algorithm is part of the procedure being evaluated. Inside
@@ -36,6 +47,7 @@ everywhere it is reported.
 from __future__ import annotations
 import numpy as np
 
+from sklearn.base import clone
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.feature_selection import VarianceThreshold, SelectKBest, f_classif
@@ -46,10 +58,11 @@ from sklearn.model_selection import StratifiedGroupKFold, GridSearchCV
 
 from asd_gait.config import (CLASSICAL_GRIDS, SELECT_K_GRID, INNER_K, THRESHOLDS, SEEDS,
                     EVALUATION_UNIT, EVALUATION_UNITS, THRESHOLD_BASIS,
-                    ALLOW_XGBOOST_FALLBACK)
-from asd_gait.cv_splits import outer_splits, checked_inner_splits
+                    ALLOW_XGBOOST_FALLBACK, DECISION_THRESHOLD, THRESHOLD_SELECTION,
+                    THRESHOLD_SELECTIONS)
+from asd_gait.cv_splits import outer_splits, checked_inner_splits, assert_no_group_overlap
 from asd_gait.metrics import (summarise_folds, pooled_metrics_with_ci, score_held_out,
-                     record_fold, empty_oof)
+                     record_fold, empty_oof, choose_threshold)
 
 try:
     from xgboost import XGBClassifier
@@ -123,6 +136,38 @@ def _positive_scores(estimator, X: np.ndarray) -> np.ndarray:
     return estimator.predict_proba(X)[:, list(estimator.classes_).index(1)]
 
 
+def _tuned_threshold(estimator, X_tr: np.ndarray, y_tr: np.ndarray, g_tr: np.ndarray,
+                     inner: list, X_orig: np.ndarray | None, pid_orig: np.ndarray | None,
+                     evaluation_unit: str) -> float:
+    """The decision threshold for one fitted configuration, chosen from
+    the TRAINING children of one outer fold.
+
+    The configuration is refitted on each inner training split and scored
+    on the inner validation children in `evaluation_unit`, which gives
+    one out-of-sample prediction per training child; choose_threshold()
+    then maximises Youden's J over those. Nothing here touches the outer
+    fold's held-out children.
+
+    With evaluation_unit == "original" this reads the ORIGINAL recordings
+    of training children. That is still training data - the held-out
+    children's originals are never involved - and it is necessary,
+    because the augmented recordings the models fit on sit a median 0.36
+    SD away from the originals they are scored on (see diagnostics.py),
+    so a cut-off calibrated on augmented recordings lands in the wrong
+    place on an original one."""
+    if THRESHOLD_SELECTION == "fixed":
+        return float(DECISION_THRESHOLD)
+    y_true, scores = [], []
+    for inner_train, inner_val in inner:
+        fitted = clone(estimator).fit(X_tr[inner_train], y_tr[inner_train])
+        scored = score_held_out(lambda Z, e=fitted: _positive_scores(e, Z),
+                                X_tr, g_tr, inner_val, y_tr, X_orig, pid_orig)
+        _, unit_y, unit_score = scored[evaluation_unit]
+        y_true.append(unit_y)
+        scores.append(unit_score)
+    return choose_threshold(np.concatenate(y_true), np.concatenate(scores))
+
+
 def nested_cv_classical(X: np.ndarray, y: np.ndarray, groups: np.ndarray,
                         X_orig: np.ndarray | None = None, pid_orig: np.ndarray | None = None,
                         model_names=MODEL_NAMES, evaluation_unit: str = EVALUATION_UNIT) -> dict:
@@ -139,6 +184,8 @@ def nested_cv_classical(X: np.ndarray, y: np.ndarray, groups: np.ndarray,
     "pooled": {unit: ...}}} for each model plus SELECTED."""
     if evaluation_unit not in EVALUATION_UNITS:
         raise ValueError(f"evaluation_unit must be one of {EVALUATION_UNITS}")
+    if THRESHOLD_SELECTION not in THRESHOLD_SELECTIONS:
+        raise ValueError(f"THRESHOLD_SELECTION must be one of {THRESHOLD_SELECTIONS}")
     if evaluation_unit == "original" and X_orig is None:
         raise ValueError("evaluation_unit='original' needs X_orig/pid_orig (the original recordings).")
 
@@ -155,17 +202,21 @@ def nested_cv_classical(X: np.ndarray, y: np.ndarray, groups: np.ndarray,
             search = GridSearchCV(pipeline, grid, cv=inner, scoring="roc_auc", n_jobs=1)
             search.fit(X_tr, y_tr)
             est = search.best_estimator_
+            threshold = _tuned_threshold(est, X_tr, y_tr, g_tr, inner, X_orig, pid_orig,
+                                         evaluation_unit)
             scored = score_held_out(lambda Z, est=est: _positive_scores(est, Z),
                                     X, groups, test_idx, y, X_orig, pid_orig)
             fold_record = {"best_params": search.best_params_,
                            "inner_cv_auc": float(search.best_score_)}
-            record_fold(results[name], fold_record, scored, evaluation_unit)
+            record_fold(results[name], fold_record, scored, evaluation_unit, threshold)
             if fold_best is None or search.best_score_ > fold_best[1]:
-                fold_best = (name, float(search.best_score_), search.best_params_, scored)
+                fold_best = (name, float(search.best_score_), search.best_params_, scored,
+                             threshold)
 
-        chosen, inner_auc, params, scored = fold_best
+        chosen, inner_auc, params, scored, threshold = fold_best
         record_fold(results[SELECTED], {"chosen_model": chosen, "best_params": params,
-                                    "inner_cv_auc": inner_auc}, scored, evaluation_unit)
+                                    "inner_cv_auc": inner_auc}, scored, evaluation_unit,
+                    threshold)
 
     for name in names:
         res = results[name]
@@ -174,22 +225,32 @@ def nested_cv_classical(X: np.ndarray, y: np.ndarray, groups: np.ndarray,
         for unit, d in res["oof"].items():
             res["oof"][unit] = {k: np.asarray(v) for k, v in d.items()}
             d = res["oof"][unit]
-            res["pooled"][unit] = pooled_metrics_with_ci(d["y"], d["score"], d["pid"])
+            res["pooled"][unit] = pooled_metrics_with_ci(d["y"], d["score"], d["pid"],
+                                                         d["threshold"])
         res["evaluation_unit"] = evaluation_unit
+        res["threshold_selection"] = THRESHOLD_SELECTION
     return results
 
 
 def fit_final_model(X_full: np.ndarray, y_full: np.ndarray, groups_full: np.ndarray,
-                    model_names=MODEL_NAMES) -> dict:
+                    X_orig: np.ndarray | None = None, pid_orig: np.ndarray | None = None,
+                    model_names=MODEL_NAMES, evaluation_unit: str = EVALUATION_UNIT) -> dict:
     """Applies the same rule used inside every outer fold to all 100
     children: tune each model with participant-grouped k=4 CV, pick the
-    algorithm with the best CV AUC-ROC, refit it on everything.
+    algorithm with the best CV AUC-ROC, refit it on everything, and settle
+    its decision threshold by the same inner-CV rule.
 
     The CV scores here only CHOOSE the configuration; they are never
     reported as performance. The performance estimate for this procedure
-    is the SelectedByInnerCV row of nested_cv_classical()."""
+    is the SelectedByInnerCV row of nested_cv_classical().
+
+    X_orig/pid_orig are needed to choose the threshold in the "original"
+    evaluation unit; without them the fixed config.DECISION_THRESHOLD is
+    kept and the returned dict says so."""
     cv = StratifiedGroupKFold(n_splits=INNER_K, shuffle=True, random_state=SEEDS["final_model_cv"])
     splits = list(cv.split(X_full, y_full, groups_full))
+    for train_idx, val_idx in splits:
+        assert_no_group_overlap(groups_full, train_idx, val_idx)
     candidates = {}
     for name in model_names:
         pipeline, grid = build_model_and_grid(name)
@@ -197,11 +258,20 @@ def fit_final_model(X_full: np.ndarray, y_full: np.ndarray, groups_full: np.ndar
         search.fit(X_full, y_full)
         candidates[name] = search
     chosen = max(candidates, key=lambda n: candidates[n].best_score_)
+    estimator = candidates[chosen].best_estimator_
+    if evaluation_unit == "original" and X_orig is None:
+        threshold, how = float(DECISION_THRESHOLD), "fixed (no original recordings supplied)"
+    else:
+        threshold = _tuned_threshold(estimator, X_full, y_full, groups_full, splits,
+                                     X_orig, pid_orig, evaluation_unit)
+        how = THRESHOLD_SELECTION
     return {
         "name": chosen,
-        "estimator": candidates[chosen].best_estimator_,
+        "estimator": estimator,
         "best_params": candidates[chosen].best_params_,
         "cv_auc_by_model": {n: float(s.best_score_) for n, s in candidates.items()},
+        "decision_threshold": float(threshold),
+        "threshold_selection": how,
     }
 
 
@@ -229,6 +299,7 @@ if __name__ == "__main__":
     y = encode_labels(y_str)
     print(f"data source: {source}; XGBoost slot: {xgboost_status()}")
     results = nested_cv_classical(X, y, pid, X_orig=X_orig, pid_orig=pid_orig)
+    print(f"threshold selection: {THRESHOLD_SELECTION}")
     for name, res in results.items():
         p = res["pooled"][EVALUATION_UNIT]
         print(f"\n{display_name(name)}  (pooled, unit={EVALUATION_UNIT}, n={p['n_participants']})")

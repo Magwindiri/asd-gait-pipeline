@@ -8,10 +8,14 @@ Every cache records two things besides the arrays:
   * data_source  - "synthetic" or a description of the real files it came
                    from, so a cached run can never be mistaken for the
                    other kind (run_all.py refuses to mix them).
-  * cache_version - bumped whenever feature extraction changes. Version 2
-                   uses exact DTW everywhere and median-based skeleton
-                   scaling, so caches written by earlier versions are
-                   rejected with a message asking you to rebuild them.
+  * cache_version - bumped whenever feature extraction changes, so
+                   caches written by an earlier version are rejected with a
+                   message asking you to rebuild them. Version 2 used exact
+                   DTW everywhere and median-based skeleton scaling;
+                   version 3 measures the 9 symmetry_joint_* features after
+                   reflecting the right side onto the left in the body
+                   frame, instead of on raw left/right coordinates, where
+                   the fixed gap between the two sides dominated.
 
 classical_models.py, stats_tests.py and deep_models.py each have a
 standalone __main__ self-test that loads these files.
@@ -25,7 +29,7 @@ from asd_gait.feature_extraction import extract
 
 DEFAULT_STATS_CACHE = "cache_stats.npz"
 DEFAULT_TRAIN_CACHE = "cache_train.npz"
-CACHE_VERSION = 2
+CACHE_VERSION = 3
 
 
 class StaleCacheError(RuntimeError):
