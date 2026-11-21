@@ -20,6 +20,7 @@ fast  = ["fastdtw>=0.3"]      # 10-50x faster bilateral-symmetry (DTW) features
 boost = ["xgboost>=3.2"]      # real XGBoost instead of the sklearn substitute
 deep  = ["torch>=2.14"]       # the exploratory LSTM/GRU/ST-GCN models only
 excel = ["pandas>=3.0", "openpyxl>=3.1"]   # data_simulation --excel export
+plot  = ["matplotlib>=3.8"]   # python -m asd_gait.plot_loss / plot_roc
 dev   = ["pytest>=8.0"]
 
 [project.scripts]
@@ -31,3 +32,7 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+filterwarnings = [
+    # raised once per SVC fit; see classical_models.silence_svc_probability_warning
+    "ignore:The `probability` parameter was deprecated:FutureWarning",
+]

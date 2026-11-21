@@ -1,0 +1,2293 @@
+{
+  "generated_at": "2026-11-20T04:03:55+00:00",
+  "data_source": "real: C:\\projects\\asd-gait-pipeline\\src\\asd_gait\\data\\real\\nonaug\\metadata.csv + C:\\projects\\asd-gait-pipeline\\src\\asd_gait\\data\\real\\aug\\metadata.csv",
+  "command": "C:\\projects\\asd-gait-pipeline\\venv\\Scripts\\asd-gait-run --source real",
+  "package_versions": {
+    "python": "3.13.14",
+    "numpy": "2.5.4",
+    "scipy": "1.18.1",
+    "scikit-learn": "1.9.1",
+    "joblib": "1.6.0",
+    "xgboost": "3.4.1",
+    "torch": "2.15.0"
+  },
+  "xgboost_slot": {
+    "estimator": "xgboost.XGBClassifier",
+    "version": "3.4.1",
+    "is_substitute": false
+  },
+  "config": {
+    "OUTER_K": 5,
+    "INNER_K": 4,
+    "SEEDS": {
+      "data_simulation": 2026,
+      "outer_cv": 0,
+      "inner_cv_base": 0,
+      "final_model_cv": 0,
+      "model": 0,
+      "bootstrap_stats": 7,
+      "bootstrap_eval": 11,
+      "torch": 0
+    },
+    "CLASSICAL_GRIDS": {
+      "LogisticRegression": {
+        "clf__C": [
+          0.1,
+          1.0,
+          10.0
+        ]
+      },
+      "SVM-RBF": {
+        "clf__C": [
+          0.1,
+          1.0,
+          10.0
+        ],
+        "clf__gamma": [
+          "scale",
+          0.01
+        ]
+      },
+      "RandomForest": {
+        "clf__n_estimators": [
+          200,
+          400
+        ],
+        "clf__max_depth": [
+          null,
+          6
+        ]
+      },
+      "XGBoost": {
+        "clf__n_estimators": [
+          200,
+          400
+        ],
+        "clf__max_depth": [
+          3,
+          6
+        ]
+      }
+    },
+    "SELECT_K_GRID": {
+      "select__k": [
+        10,
+        20,
+        30,
+        "all"
+      ]
+    },
+    "DEEP_GRIDS": {
+      "LSTM": {
+        "hidden_size": [
+          32,
+          64
+        ],
+        "lr": [
+          0.001
+        ]
+      },
+      "GRU": {
+        "hidden_size": [
+          32,
+          64
+        ],
+        "lr": [
+          0.001
+        ]
+      },
+      "ST-GCN": {
+        "hidden_channels": [
+          16,
+          32
+        ],
+        "lr": [
+          0.001
+        ]
+      }
+    },
+    "THRESHOLDS": {
+      "sensitivity": 0.8,
+      "specificity": 0.8,
+      "auc_roc": 0.8
+    },
+    "DECISION_THRESHOLD": 0.5,
+    "THRESHOLD_SELECTION": "youden_inner",
+    "THRESHOLD_J_TOLERANCE": 0.01,
+    "EVALUATION_UNIT": "original",
+    "THRESHOLD_BASIS": "point",
+    "EVAL_BOOTSTRAP_N": 2000,
+    "FDR_Q": 0.05,
+    "BOOTSTRAP_N": 2000,
+    "COHENS_D_MODERATE": 0.5,
+    "RANK_BISERIAL_MODERATE": 0.3,
+    "ALPHA_NORMALITY": 0.05,
+    "STATS_DERIVED_FEATURES": {
+      "swing_time_pct": "stance_time_pct",
+      "cadence_steps_per_min": "gait_cycle_time_s"
+    },
+    "N_FRAMES_NORM": 100,
+    "SG_WINDOW": 11,
+    "SG_POLYORDER": 3,
+    "DEEP_EPOCHS": 25,
+    "DEEP_BATCH_SIZE": 16,
+    "ALLOW_XGBOOST_FALLBACK": false
+  },
+  "section_3_6_5_statistics": {
+    "n_features_tested": 54,
+    "n_features_h1": 6,
+    "effect_size_sign": "positive = ASD > TD",
+    "alpha_normality": 0.05,
+    "tests_used": {
+      "Mann-Whitney U": 54
+    },
+    "n_features_normal_in_both_groups": 0,
+    "features": [
+      {
+        "feature": "gait_cycle_time_s",
+        "verdict": "H1 evidence",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.0034346225422059295,
+        "p_value_fdr": 0.030911602879853367,
+        "effect_name": "rank-biserial r",
+        "effect_size": 0.3388,
+        "effect_ci_low": 0.11836000000000006,
+        "effect_ci_high": 0.55201,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 1.0546225480404474e-06,
+        "shapiro_p_td": 0.0017018214215824827,
+        "both_normal": false
+      },
+      {
+        "feature": "stride_length",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.7695264494194778,
+        "p_value_fdr": 0.831088565373036,
+        "effect_name": "rank-biserial r",
+        "effect_size": 0.034399999999999986,
+        "effect_ci_low": -0.19283999999999998,
+        "effect_ci_high": 0.24401999999999988,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 9.868650187070661e-10,
+        "shapiro_p_td": 0.9360531801485872,
+        "both_normal": false
+      },
+      {
+        "feature": "step_width",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.13198099262422716,
+        "p_value_fdr": 0.41211919416969356,
+        "effect_name": "rank-biserial r",
+        "effect_size": 0.17520000000000002,
+        "effect_ci_low": -0.04724000000000002,
+        "effect_ci_high": 0.3944000000000001,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 9.894406539757206e-15,
+        "shapiro_p_td": 0.21772148296404192,
+        "both_normal": false
+      },
+      {
+        "feature": "gait_speed",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.0490412559338541,
+        "p_value_fdr": 0.273621397529636,
+        "effect_name": "rank-biserial r",
+        "effect_size": -0.2288,
+        "effect_ci_low": -0.44162,
+        "effect_ci_high": -0.005560000000000266,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 1.5183714851380888e-06,
+        "shapiro_p_td": 0.735026648676684,
+        "both_normal": false
+      },
+      {
+        "feature": "stance_time_pct",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.5303960104969254,
+        "p_value_fdr": 0.6976913052197005,
+        "effect_name": "rank-biserial r",
+        "effect_size": 0.07319999999999993,
+        "effect_ci_low": -0.14690000000000003,
+        "effect_ci_high": 0.30161000000000004,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 0.01433172564790331,
+        "shapiro_p_td": 0.010920259303338663,
+        "both_normal": false
+      },
+      {
+        "feature": "ShoulderFlexion_L_range",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.13376138575387297,
+        "p_value_fdr": 0.41211919416969356,
+        "effect_name": "rank-biserial r",
+        "effect_size": 0.1744000000000001,
+        "effect_ci_low": -0.048819999999999954,
+        "effect_ci_high": 0.4033599999999991,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 2.2886854929293737e-11,
+        "shapiro_p_td": 5.222678376936398e-05,
+        "both_normal": false
+      },
+      {
+        "feature": "ShoulderFlexion_L_sd",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.25389167586543904,
+        "p_value_fdr": 0.4953347999177407,
+        "effect_name": "rank-biserial r",
+        "effect_size": 0.13280000000000003,
+        "effect_ci_low": -0.10486,
+        "effect_ci_high": 0.36402,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 3.621447842634989e-11,
+        "shapiro_p_td": 4.588707025324786e-05,
+        "both_normal": false
+      },
+      {
+        "feature": "ShoulderFlexion_R_range",
+        "verdict": "H1 evidence",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.0012386291886710037,
+        "p_value_fdr": 0.01672149404705855,
+        "effect_name": "rank-biserial r",
+        "effect_size": 0.3752,
+        "effect_ci_low": 0.15676000000000004,
+        "effect_ci_high": 0.5776199999999998,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 7.40851113373768e-12,
+        "shapiro_p_td": 2.2838672169488185e-10,
+        "both_normal": false
+      },
+      {
+        "feature": "ShoulderFlexion_R_sd",
+        "verdict": "H1 evidence",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.001019881561827159,
+        "p_value_fdr": 0.01672149404705855,
+        "effect_name": "rank-biserial r",
+        "effect_size": 0.38159999999999994,
+        "effect_ci_low": 0.17359999999999998,
+        "effect_ci_high": 0.5792399999999998,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 1.1537555996294883e-11,
+        "shapiro_p_td": 2.0966534859692546e-09,
+        "both_normal": false
+      },
+      {
+        "feature": "ElbowFlexion_L_range",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.6466311342632849,
+        "p_value_fdr": 0.7235603208586773,
+        "effect_name": "rank-biserial r",
+        "effect_size": -0.05359999999999998,
+        "effect_ci_low": -0.28959999999999997,
+        "effect_ci_high": 0.16563999999999976,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 9.178997124755168e-08,
+        "shapiro_p_td": 2.6716971153041606e-08,
+        "both_normal": false
+      },
+      {
+        "feature": "ElbowFlexion_L_sd",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.5883872413405764,
+        "p_value_fdr": 0.7060646896086916,
+        "effect_name": "rank-biserial r",
+        "effect_size": -0.06320000000000003,
+        "effect_ci_low": -0.2952,
+        "effect_ci_high": 0.1783999999999999,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 7.316982345895158e-07,
+        "shapiro_p_td": 2.913727846061825e-08,
+        "both_normal": false
+      },
+      {
+        "feature": "ElbowFlexion_R_range",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.052299910377598666,
+        "p_value_fdr": 0.273621397529636,
+        "effect_name": "rank-biserial r",
+        "effect_size": 0.22560000000000002,
+        "effect_ci_low": 0.00556000000000005,
+        "effect_ci_high": 0.44643999999999967,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 3.3317302888292545e-05,
+        "shapiro_p_td": 4.448314105962829e-08,
+        "both_normal": false
+      },
+      {
+        "feature": "ElbowFlexion_R_sd",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.0557376920893703,
+        "p_value_fdr": 0.273621397529636,
+        "effect_name": "rank-biserial r",
+        "effect_size": 0.22239999999999993,
+        "effect_ci_low": -0.010439999999999963,
+        "effect_ci_high": 0.44083999999999984,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 1.776108131783012e-05,
+        "shapiro_p_td": 1.0605579045641698e-08,
+        "both_normal": false
+      },
+      {
+        "feature": "WristFlexion_L_range",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.2806313133636522,
+        "p_value_fdr": 0.4953347999177407,
+        "effect_name": "rank-biserial r",
+        "effect_size": -0.12560000000000004,
+        "effect_ci_low": -0.34812,
+        "effect_ci_high": 0.09283999999999977,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 0.0005946697970834171,
+        "shapiro_p_td": 0.0019027499747901748,
+        "both_normal": false
+      },
+      {
+        "feature": "WristFlexion_L_sd",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.14673107858744944,
+        "p_value_fdr": 0.4170251707222247,
+        "effect_name": "rank-biserial r",
+        "effect_size": -0.16879999999999995,
+        "effect_ci_low": -0.38639999999999997,
+        "effect_ci_high": 0.0592599999999996,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 0.0012879240362856064,
+        "shapiro_p_td": 0.24950571166818591,
+        "both_normal": false
+      },
+      {
+        "feature": "WristFlexion_R_range",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.5742115407907018,
+        "p_value_fdr": 0.7047141636976795,
+        "effect_name": "rank-biserial r",
+        "effect_size": -0.06559999999999999,
+        "effect_ci_low": -0.2952,
+        "effect_ci_high": 0.1632199999999999,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 0.000401671724003156,
+        "shapiro_p_td": 0.007123070005426565,
+        "both_normal": false
+      },
+      {
+        "feature": "WristFlexion_R_sd",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.6269487551575207,
+        "p_value_fdr": 0.7235603208586773,
+        "effect_name": "rank-biserial r",
+        "effect_size": -0.05679999999999996,
+        "effect_ci_low": -0.28006000000000003,
+        "effect_ci_high": 0.16241999999999998,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 2.1061705747696846e-05,
+        "shapiro_p_td": 0.00016267126884100233,
+        "both_normal": false
+      },
+      {
+        "feature": "HipFlexion_L_range",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.2806284268809769,
+        "p_value_fdr": 0.4953347999177407,
+        "effect_name": "rank-biserial r",
+        "effect_size": -0.12560000000000004,
+        "effect_ci_low": -0.34321999999999997,
+        "effect_ci_high": 0.09921999999999985,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 5.4412379349499455e-12,
+        "shapiro_p_td": 0.6932767859160986,
+        "both_normal": false
+      },
+      {
+        "feature": "HipFlexion_L_sd",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.23435606757034255,
+        "p_value_fdr": 0.4953347999177407,
+        "effect_name": "rank-biserial r",
+        "effect_size": -0.13839999999999997,
+        "effect_ci_low": -0.37045999999999996,
+        "effect_ci_high": 0.08719999999999994,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 4.144149726652585e-09,
+        "shapiro_p_td": 0.40873950043945295,
+        "both_normal": false
+      },
+      {
+        "feature": "HipFlexion_R_range",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.41791530234213414,
+        "p_value_fdr": 0.5938796401704011,
+        "effect_name": "rank-biserial r",
+        "effect_size": -0.09440000000000004,
+        "effect_ci_low": -0.33202,
+        "effect_ci_high": 0.13840000000000008,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 5.640731258001473e-13,
+        "shapiro_p_td": 0.01295735692747235,
+        "both_normal": false
+      },
+      {
+        "feature": "HipFlexion_R_sd",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.5463598713076705,
+        "p_value_fdr": 0.6976913052197005,
+        "effect_name": "rank-biserial r",
+        "effect_size": -0.07040000000000002,
+        "effect_ci_low": -0.29763999999999996,
+        "effect_ci_high": 0.1544000000000001,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 6.019044358260343e-12,
+        "shapiro_p_td": 0.0630307195211906,
+        "both_normal": false
+      },
+      {
+        "feature": "KneeFlexion_L_range",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.2655458473455312,
+        "p_value_fdr": 0.4953347999177407,
+        "effect_name": "rank-biserial r",
+        "effect_size": -0.12960000000000005,
+        "effect_ci_low": -0.36402,
+        "effect_ci_high": 0.10801999999999999,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 9.092106014377609e-11,
+        "shapiro_p_td": 2.6907153538906036e-07,
+        "both_normal": false
+      },
+      {
+        "feature": "KneeFlexion_L_sd",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.41791530234213414,
+        "p_value_fdr": 0.5938796401704011,
+        "effect_name": "rank-biserial r",
+        "effect_size": -0.09440000000000004,
+        "effect_ci_low": -0.3184,
+        "effect_ci_high": 0.1479999999999999,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 4.431612058245307e-09,
+        "shapiro_p_td": 9.554145987580917e-11,
+        "both_normal": false
+      },
+      {
+        "feature": "KneeFlexion_R_range",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.8442355946695812,
+        "p_value_fdr": 0.893896512003086,
+        "effect_name": "rank-biserial r",
+        "effect_size": -0.0232,
+        "effect_ci_low": -0.25766000000000006,
+        "effect_ci_high": 0.20481999999999997,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 1.0248231438681562e-11,
+        "shapiro_p_td": 1.7601810938997695e-05,
+        "both_normal": false
+      },
+      {
+        "feature": "KneeFlexion_R_sd",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.3027045999497304,
+        "p_value_fdr": 0.4953347999177407,
+        "effect_name": "rank-biserial r",
+        "effect_size": 0.1200000000000001,
+        "effect_ci_low": -0.11682000000000002,
+        "effect_ci_high": 0.3568,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 8.150626502127472e-11,
+        "shapiro_p_td": 6.690228270199854e-07,
+        "both_normal": false
+      },
+      {
+        "feature": "AnkleDorsiflexion_L_range",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.3610043109010994,
+        "p_value_fdr": 0.5569780796759819,
+        "effect_name": "rank-biserial r",
+        "effect_size": -0.10640000000000005,
+        "effect_ci_low": -0.35119999999999996,
+        "effect_ci_high": 0.12007999999999967,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 0.016383752962756078,
+        "shapiro_p_td": 0.5313240574189889,
+        "both_normal": false
+      },
+      {
+        "feature": "AnkleDorsiflexion_L_sd",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.6565639948532442,
+        "p_value_fdr": 0.7235603208586773,
+        "effect_name": "rank-biserial r",
+        "effect_size": -0.052000000000000046,
+        "effect_ci_low": -0.2904,
+        "effect_ci_high": 0.17603999999999972,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 0.001186497942373396,
+        "shapiro_p_td": 0.03883228220328378,
+        "both_normal": false
+      },
+      {
+        "feature": "AnkleDorsiflexion_R_range",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.3027045999497304,
+        "p_value_fdr": 0.4953347999177407,
+        "effect_name": "rank-biserial r",
+        "effect_size": -0.12,
+        "effect_ci_low": -0.3304,
+        "effect_ci_high": 0.1048,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 1.6899917772514807e-05,
+        "shapiro_p_td": 0.16311577540275163,
+        "both_normal": false
+      },
+      {
+        "feature": "AnkleDorsiflexion_R_sd",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.9313274494487881,
+        "p_value_fdr": 0.9313274494487881,
+        "effect_name": "rank-biserial r",
+        "effect_size": 0.010399999999999965,
+        "effect_ci_low": -0.22560000000000002,
+        "effect_ci_high": 0.24160000000000004,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 0.0007388526524053255,
+        "shapiro_p_td": 0.010135534922438776,
+        "both_normal": false
+      },
+      {
+        "feature": "HipAbduction_L_range",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.01855782700075212,
+        "p_value_fdr": 0.14316037972008777,
+        "effect_name": "rank-biserial r",
+        "effect_size": -0.27359999999999995,
+        "effect_ci_low": -0.4864200000000001,
+        "effect_ci_high": -0.05598000000000016,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 1.3969928993326482e-11,
+        "shapiro_p_td": 0.00016369380425498134,
+        "both_normal": false
+      },
+      {
+        "feature": "HipAbduction_L_sd",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.023959366120332223,
+        "p_value_fdr": 0.1617257213122425,
+        "effect_name": "rank-biserial r",
+        "effect_size": -0.26239999999999997,
+        "effect_ci_low": -0.47119999999999995,
+        "effect_ci_high": -0.052760000000000175,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 1.822277530823379e-10,
+        "shapiro_p_td": 0.0028026788502170438,
+        "both_normal": false
+      },
+      {
+        "feature": "HipAbduction_R_range",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.09055574706114178,
+        "p_value_fdr": 0.3985000958673216,
+        "effect_name": "rank-biserial r",
+        "effect_size": -0.19679999999999997,
+        "effect_ci_low": -0.42802000000000007,
+        "effect_ci_high": 0.03125999999999957,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 3.316915844452799e-13,
+        "shapiro_p_td": 0.30575169773987165,
+        "both_normal": false
+      },
+      {
+        "feature": "HipAbduction_R_sd",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.12505136732026778,
+        "p_value_fdr": 0.41211919416969356,
+        "effect_name": "rank-biserial r",
+        "effect_size": -0.1784,
+        "effect_ci_low": -0.39762,
+        "effect_ci_high": 0.05600000000000005,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 2.3427372225080524e-12,
+        "shapiro_p_td": 0.7021100701425518,
+        "both_normal": false
+      },
+      {
+        "feature": "ShoulderAbduction_L_range",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.17552461456218305,
+        "p_value_fdr": 0.4308331448344493,
+        "effect_name": "rank-biserial r",
+        "effect_size": 0.15759999999999996,
+        "effect_ci_low": -0.06728000000000003,
+        "effect_ci_high": 0.39447999999999966,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 6.997982612774272e-06,
+        "shapiro_p_td": 1.4057394042494338e-06,
+        "both_normal": false
+      },
+      {
+        "feature": "ShoulderAbduction_L_sd",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.27151194998881223,
+        "p_value_fdr": 0.4953347999177407,
+        "effect_name": "rank-biserial r",
+        "effect_size": 0.1279999999999999,
+        "effect_ci_low": -0.10242000000000004,
+        "effect_ci_high": 0.3535999999999999,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 3.6626781845328915e-06,
+        "shapiro_p_td": 7.731939763996384e-06,
+        "both_normal": false
+      },
+      {
+        "feature": "ShoulderAbduction_R_range",
+        "verdict": "H1 evidence",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.00010243070952771701,
+        "p_value_fdr": 0.002765629157248359,
+        "effect_name": "rank-biserial r",
+        "effect_size": 0.45120000000000005,
+        "effect_ci_low": 0.2487999999999999,
+        "effect_ci_high": 0.6472199999999999,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 2.431143395573622e-10,
+        "shapiro_p_td": 5.919769744443248e-09,
+        "both_normal": false
+      },
+      {
+        "feature": "ShoulderAbduction_R_sd",
+        "verdict": "H1 evidence",
+        "test_name": "Mann-Whitney U",
+        "p_value": 4.8237923284955454e-05,
+        "p_value_fdr": 0.0026048478573875945,
+        "effect_name": "rank-biserial r",
+        "effect_size": 0.472,
+        "effect_ci_low": 0.2712000000000001,
+        "effect_ci_high": 0.65282,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 2.3087325441931174e-10,
+        "shapiro_p_td": 5.993181609462698e-11,
+        "both_normal": false
+      },
+      {
+        "feature": "symmetry_joint_ShoulderLeft_ShoulderRight",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.898514022163194,
+        "p_value_fdr": 0.9154671169209901,
+        "effect_name": "rank-biserial r",
+        "effect_size": 0.015200000000000102,
+        "effect_ci_low": -0.21042000000000002,
+        "effect_ci_high": 0.24641999999999983,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 2.122157785876103e-15,
+        "shapiro_p_td": 0.0038869238315637033,
+        "both_normal": false
+      },
+      {
+        "feature": "symmetry_joint_ElbowLeft_ElbowRight",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.8658740190241037,
+        "p_value_fdr": 0.8991768659096462,
+        "effect_name": "rank-biserial r",
+        "effect_size": -0.020000000000000018,
+        "effect_ci_low": -0.24639999999999995,
+        "effect_ci_high": 0.21125999999999973,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 8.521064852388671e-15,
+        "shapiro_p_td": 1.0591454614526541e-05,
+        "both_normal": false
+      },
+      {
+        "feature": "symmetry_joint_WristLeft_WristRight",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.46282244356244695,
+        "p_value_fdr": 0.6248102988093034,
+        "effect_name": "rank-biserial r",
+        "effect_size": -0.08560000000000001,
+        "effect_ci_low": -0.32082,
+        "effect_ci_high": 0.1544000000000001,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 3.637077392700236e-14,
+        "shapiro_p_td": 0.005371685045683112,
+        "both_normal": false
+      },
+      {
+        "feature": "symmetry_joint_HandLeft_HandRight",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.2931057833617783,
+        "p_value_fdr": 0.4953347999177407,
+        "effect_name": "rank-biserial r",
+        "effect_size": -0.12239999999999995,
+        "effect_ci_low": -0.35282,
+        "effect_ci_high": 0.11361999999999982,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 5.972777482498481e-14,
+        "shapiro_p_td": 0.0049678556407424055,
+        "both_normal": false
+      },
+      {
+        "feature": "symmetry_joint_HandTipLeft_HandTipRight",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.41791530234213414,
+        "p_value_fdr": 0.5938796401704011,
+        "effect_name": "rank-biserial r",
+        "effect_size": -0.09440000000000004,
+        "effect_ci_low": -0.33448,
+        "effect_ci_high": 0.1480399999999997,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 9.437908834821332e-14,
+        "shapiro_p_td": 0.009297915295077315,
+        "both_normal": false
+      },
+      {
+        "feature": "symmetry_joint_HipLeft_HipRight",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.3431686623997695,
+        "p_value_fdr": 0.5450325814584575,
+        "effect_name": "rank-biserial r",
+        "effect_size": -0.11040000000000005,
+        "effect_ci_low": -0.33524000000000004,
+        "effect_ci_high": 0.12002,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 1.603024453083023e-14,
+        "shapiro_p_td": 1.339843530665244e-08,
+        "both_normal": false
+      },
+      {
+        "feature": "symmetry_joint_KneeLeft_KneeRight",
+        "verdict": "H1 evidence",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.003428030534879267,
+        "p_value_fdr": 0.030911602879853367,
+        "effect_name": "rank-biserial r",
+        "effect_size": -0.33999999999999997,
+        "effect_ci_low": -0.5472400000000001,
+        "effect_ci_high": -0.1159800000000001,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 1.3527970381201327e-14,
+        "shapiro_p_td": 0.01155404488339312,
+        "both_normal": false
+      },
+      {
+        "feature": "symmetry_joint_AnkleLeft_AnkleRight",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.17333612085048145,
+        "p_value_fdr": 0.4308331448344493,
+        "effect_name": "rank-biserial r",
+        "effect_size": -0.15839999999999999,
+        "effect_ci_low": -0.38724,
+        "effect_ci_high": 0.07841999999999992,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 1.0079585394188845e-14,
+        "shapiro_p_td": 0.5354008747742458,
+        "both_normal": false
+      },
+      {
+        "feature": "symmetry_joint_FootLeft_FootRight",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.1565665652942798,
+        "p_value_fdr": 0.4227297262945555,
+        "effect_name": "rank-biserial r",
+        "effect_size": -0.16479999999999995,
+        "effect_ci_low": -0.39361999999999997,
+        "effect_ci_high": 0.06641999999999991,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 2.9841952202710825e-15,
+        "shapiro_p_td": 0.42398088738746165,
+        "both_normal": false
+      },
+      {
+        "feature": "symmetry_angle_ShoulderFlexion",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.26851967733744764,
+        "p_value_fdr": 0.4953347999177407,
+        "effect_name": "rank-biserial r",
+        "effect_size": -0.12880000000000003,
+        "effect_ci_low": -0.36562000000000006,
+        "effect_ci_high": 0.09759999999999991,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 2.5680745387864594e-10,
+        "shapiro_p_td": 0.008036090290285968,
+        "both_normal": false
+      },
+      {
+        "feature": "symmetry_angle_ElbowFlexion",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.1373730647232312,
+        "p_value_fdr": 0.41211919416969356,
+        "effect_name": "rank-biserial r",
+        "effect_size": -0.17279999999999995,
+        "effect_ci_low": -0.40004,
+        "effect_ci_high": 0.06721999999999982,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 3.469830125953691e-11,
+        "shapiro_p_td": 2.889183968514403e-06,
+        "both_normal": false
+      },
+      {
+        "feature": "symmetry_angle_WristFlexion",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.09593520826435521,
+        "p_value_fdr": 0.3985000958673216,
+        "effect_name": "rank-biserial r",
+        "effect_size": -0.1936,
+        "effect_ci_low": -0.41681999999999997,
+        "effect_ci_high": 0.0351999999999999,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 1.830253885702495e-08,
+        "shapiro_p_td": 0.0054953338968066956,
+        "both_normal": false
+      },
+      {
+        "feature": "symmetry_angle_HipFlexion",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.5555690023045763,
+        "p_value_fdr": 0.6976913052197005,
+        "effect_name": "rank-biserial r",
+        "effect_size": -0.06879999999999997,
+        "effect_ci_low": -0.28806000000000004,
+        "effect_ci_high": 0.16080000000000005,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 6.283461000543413e-10,
+        "shapiro_p_td": 0.4254513780982029,
+        "both_normal": false
+      },
+      {
+        "feature": "symmetry_angle_KneeFlexion",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.11049825817826525,
+        "p_value_fdr": 0.41211919416969356,
+        "effect_name": "rank-biserial r",
+        "effect_size": 0.1856,
+        "effect_ci_low": -0.037619999999999966,
+        "effect_ci_high": 0.3968399999999998,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 1.0231016336040689e-10,
+        "shapiro_p_td": 0.265910610686391,
+        "both_normal": false
+      },
+      {
+        "feature": "symmetry_angle_AnkleDorsiflexion",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.6515888447165465,
+        "p_value_fdr": 0.7235603208586773,
+        "effect_name": "rank-biserial r",
+        "effect_size": 0.05279999999999996,
+        "effect_ci_low": -0.16481999999999994,
+        "effect_ci_high": 0.2832199999999998,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 5.011355023255147e-11,
+        "shapiro_p_td": 0.03370039702774975,
+        "both_normal": false
+      },
+      {
+        "feature": "symmetry_angle_HipAbduction",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.19141309092048087,
+        "p_value_fdr": 0.44940464824808546,
+        "effect_name": "rank-biserial r",
+        "effect_size": -0.15200000000000002,
+        "effect_ci_low": -0.3752,
+        "effect_ci_high": 0.07919999999999994,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 5.099487256208472e-12,
+        "shapiro_p_td": 0.007580520044659821,
+        "both_normal": false
+      },
+      {
+        "feature": "symmetry_angle_ShoulderAbduction",
+        "verdict": "H0 retained",
+        "test_name": "Mann-Whitney U",
+        "p_value": 0.46282244356244695,
+        "p_value_fdr": 0.6248102988093034,
+        "effect_name": "rank-biserial r",
+        "effect_size": -0.08560000000000001,
+        "effect_ci_low": -0.32802,
+        "effect_ci_high": 0.14643999999999988,
+        "moderate_threshold": 0.3,
+        "shapiro_p_asd": 1.1167967793581854e-11,
+        "shapiro_p_td": 5.362102223802848e-06,
+        "both_normal": false
+      },
+      {
+        "feature": "cadence_steps_per_min",
+        "verdict": "derived (not tested)",
+        "derived_from": "gait_cycle_time_s"
+      },
+      {
+        "feature": "swing_time_pct",
+        "verdict": "derived (not tested)",
+        "derived_from": "stance_time_pct"
+      }
+    ]
+  },
+  "section_3_6_6_classical_models": {
+    "LogisticRegression": {
+      "evaluation_unit": "original",
+      "threshold_selection": "youden_inner",
+      "pooled": {
+        "original": {
+          "accuracy": {
+            "value": 0.57,
+            "ci95_low": 0.47,
+            "ci95_high": 0.66
+          },
+          "sensitivity": {
+            "value": 0.54,
+            "ci95_low": 0.4,
+            "ci95_high": 0.68
+          },
+          "specificity": {
+            "value": 0.6,
+            "ci95_low": 0.46,
+            "ci95_high": 0.74
+          },
+          "precision": {
+            "value": 0.574468085106383,
+            "ci95_low": 0.46808510638297873,
+            "ci95_high": 0.6818181818181818
+          },
+          "f1": {
+            "value": 0.5567010309278351,
+            "ci95_low": 0.4421052631578947,
+            "ci95_high": 0.66
+          },
+          "auc_roc": {
+            "value": 0.5904000000000001,
+            "ci95_low": 0.47797,
+            "ci95_high": 0.6984
+          },
+          "n_participants": 100,
+          "n_rows": 100,
+          "decision_thresholds": [
+            0.6730059453734166,
+            0.7534313737172662,
+            0.8304651290038911,
+            0.8591853675200749,
+            0.8645989143792243
+          ]
+        },
+        "variant_mean": {
+          "accuracy": {
+            "value": 0.53,
+            "ci95_low": 0.47,
+            "ci95_high": 0.59
+          },
+          "sensitivity": {
+            "value": 0.14,
+            "ci95_low": 0.06,
+            "ci95_high": 0.24
+          },
+          "specificity": {
+            "value": 0.92,
+            "ci95_low": 0.84,
+            "ci95_high": 0.98
+          },
+          "precision": {
+            "value": 0.6363636363636364,
+            "ci95_low": 0.3333333333333333,
+            "ci95_high": 0.9
+          },
+          "f1": {
+            "value": 0.22950819672131148,
+            "ci95_low": 0.09995901639344264,
+            "ci95_high": 0.36923076923076925
+          },
+          "auc_roc": {
+            "value": 0.6092000000000001,
+            "ci95_low": 0.4992,
+            "ci95_high": 0.7152099999999999
+          },
+          "n_participants": 100,
+          "n_rows": 100,
+          "decision_thresholds": [
+            0.6730059453734166,
+            0.7534313737172662,
+            0.8304651290038911,
+            0.8591853675200749,
+            0.8645989143792243
+          ]
+        },
+        "recording": {
+          "accuracy": {
+            "value": 0.5314285714285715,
+            "ci95_low": 0.4785357142857143,
+            "ci95_high": 0.5885714285714285
+          },
+          "sensitivity": {
+            "value": 0.20285714285714285,
+            "ci95_low": 0.11714285714285715,
+            "ci95_high": 0.29714285714285715
+          },
+          "specificity": {
+            "value": 0.86,
+            "ci95_low": 0.7857142857142857,
+            "ci95_high": 0.9257142857142857
+          },
+          "precision": {
+            "value": 0.5916666666666667,
+            "ci95_low": 0.42857142857142855,
+            "ci95_high": 0.746031746031746
+          },
+          "f1": {
+            "value": 0.3021276595744681,
+            "ci95_low": 0.18475568524644737,
+            "ci95_high": 0.4151696606786427
+          },
+          "auc_roc": {
+            "value": 0.5910204081632653,
+            "ci95_low": 0.5023332653061224,
+            "ci95_high": 0.678049387755102
+          },
+          "n_participants": 100,
+          "n_rows": 700,
+          "decision_thresholds": [
+            0.6730059453734166,
+            0.7534313737172662,
+            0.8304651290038911,
+            0.8591853675200749,
+            0.8645989143792243
+          ]
+        }
+      },
+      "fold_summary": {
+        "accuracy": {
+          "mean": 0.5700000000000001,
+          "ci95_low": 0.3911400357764946,
+          "ci95_high": 0.7488599642235055
+        },
+        "sensitivity": {
+          "mean": 0.54,
+          "ci95_low": 0.09576878316835308,
+          "ci95_high": 0.9842312168316469
+        },
+        "specificity": {
+          "mean": 0.6,
+          "ci95_low": 0.3366032900744751,
+          "ci95_high": 0.8633967099255249
+        },
+        "precision": {
+          "mean": 0.535485347985348,
+          "ci95_low": 0.31694402383272,
+          "ci95_high": 0.7540266721379759
+        },
+        "f1": {
+          "mean": 0.5100662338514,
+          "ci95_low": 0.18644121022247945,
+          "ci95_high": 0.8336912574803206
+        },
+        "auc_roc": {
+          "mean": 0.6060000000000001,
+          "ci95_low": 0.33501554409218226,
+          "ci95_high": 0.8769844559078179
+        }
+      },
+      "folds": [
+        {
+          "best_params": {
+            "clf__C": 1.0,
+            "select__k": 30
+          },
+          "inner_cv_auc": 0.710204081632653,
+          "decision_threshold": 0.8304651290038911,
+          "accuracy": 0.45,
+          "sensitivity": 0.1,
+          "specificity": 0.8,
+          "precision": 0.3333333333333333,
+          "f1": 0.15384615384615385,
+          "auc_roc": 0.52
+        },
+        {
+          "best_params": {
+            "clf__C": 0.1,
+            "select__k": "all"
+          },
+          "inner_cv_auc": 0.6093877551020408,
+          "decision_threshold": 0.7534313737172662,
+          "accuracy": 0.75,
+          "sensitivity": 0.9,
+          "specificity": 0.6,
+          "precision": 0.6923076923076923,
+          "f1": 0.782608695652174,
+          "auc_roc": 0.8500000000000001
+        },
+        {
+          "best_params": {
+            "clf__C": 10.0,
+            "select__k": "all"
+          },
+          "inner_cv_auc": 0.6849489795918366,
+          "decision_threshold": 0.8591853675200749,
+          "accuracy": 0.4,
+          "sensitivity": 0.3,
+          "specificity": 0.5,
+          "precision": 0.375,
+          "f1": 0.3333333333333333,
+          "auc_roc": 0.31
+        },
+        {
+          "best_params": {
+            "clf__C": 0.1,
+            "select__k": "all"
+          },
+          "inner_cv_auc": 0.6860204081632654,
+          "decision_threshold": 0.8645989143792243,
+          "accuracy": 0.65,
+          "sensitivity": 0.5,
+          "specificity": 0.8,
+          "precision": 0.7142857142857143,
+          "f1": 0.5882352941176471,
+          "auc_roc": 0.7899999999999999
+        },
+        {
+          "best_params": {
+            "clf__C": 1.0,
+            "select__k": 10
+          },
+          "inner_cv_auc": 0.7073979591836734,
+          "decision_threshold": 0.6730059453734166,
+          "accuracy": 0.6,
+          "sensitivity": 0.9,
+          "specificity": 0.3,
+          "precision": 0.5625,
+          "f1": 0.6923076923076923,
+          "auc_roc": 0.56
+        }
+      ]
+    },
+    "SVM-RBF": {
+      "evaluation_unit": "original",
+      "threshold_selection": "youden_inner",
+      "pooled": {
+        "original": {
+          "accuracy": {
+            "value": 0.53,
+            "ci95_low": 0.44,
+            "ci95_high": 0.6202499999999986
+          },
+          "sensitivity": {
+            "value": 0.66,
+            "ci95_low": 0.52,
+            "ci95_high": 0.78
+          },
+          "specificity": {
+            "value": 0.4,
+            "ci95_low": 0.26,
+            "ci95_high": 0.54
+          },
+          "precision": {
+            "value": 0.5238095238095238,
+            "ci95_low": 0.45,
+            "ci95_high": 0.6041666666666666
+          },
+          "f1": {
+            "value": 0.584070796460177,
+            "ci95_low": 0.49523338048090526,
+            "ci95_high": 0.6666666666666666
+          },
+          "auc_roc": {
+            "value": 0.5928,
+            "ci95_low": 0.482,
+            "ci95_high": 0.7056199999999999
+          },
+          "n_participants": 100,
+          "n_rows": 100,
+          "decision_thresholds": [
+            0.4673201815701934,
+            0.5046384071265011,
+            0.7263068340477881,
+            0.7964398388781255,
+            0.9572434288241093
+          ]
+        },
+        "variant_mean": {
+          "accuracy": {
+            "value": 0.58,
+            "ci95_low": 0.5,
+            "ci95_high": 0.67
+          },
+          "sensitivity": {
+            "value": 0.36,
+            "ci95_low": 0.24,
+            "ci95_high": 0.5
+          },
+          "specificity": {
+            "value": 0.8,
+            "ci95_low": 0.68,
+            "ci95_high": 0.9
+          },
+          "precision": {
+            "value": 0.6428571428571429,
+            "ci95_low": 0.5,
+            "ci95_high": 0.7942647058823521
+          },
+          "f1": {
+            "value": 0.46153846153846156,
+            "ci95_low": 0.32,
+            "ci95_high": 0.5897435897435898
+          },
+          "auc_roc": {
+            "value": 0.6704,
+            "ci95_low": 0.55918,
+            "ci95_high": 0.7696099999999999
+          },
+          "n_participants": 100,
+          "n_rows": 100,
+          "decision_thresholds": [
+            0.4673201815701934,
+            0.5046384071265011,
+            0.7263068340477881,
+            0.7964398388781255,
+            0.9572434288241093
+          ]
+        },
+        "recording": {
+          "accuracy": {
+            "value": 0.5785714285714286,
+            "ci95_low": 0.5128214285714287,
+            "ci95_high": 0.6428571428571429
+          },
+          "sensitivity": {
+            "value": 0.37142857142857144,
+            "ci95_low": 0.26571428571428574,
+            "ci95_high": 0.4828571428571429
+          },
+          "specificity": {
+            "value": 0.7857142857142857,
+            "ci95_low": 0.7057142857142857,
+            "ci95_high": 0.8571428571428571
+          },
+          "precision": {
+            "value": 0.6341463414634146,
+            "ci95_low": 0.5206167914136421,
+            "ci95_high": 0.7347049089906232
+          },
+          "f1": {
+            "value": 0.46846846846846846,
+            "ci95_low": 0.35781236418948287,
+            "ci95_high": 0.5704584040747029
+          },
+          "auc_roc": {
+            "value": 0.6428285714285715,
+            "ci95_low": 0.5553830612244899,
+            "ci95_high": 0.7224126530612245
+          },
+          "n_participants": 100,
+          "n_rows": 700,
+          "decision_thresholds": [
+            0.4673201815701934,
+            0.5046384071265011,
+            0.7263068340477881,
+            0.7964398388781255,
+            0.9572434288241093
+          ]
+        }
+      },
+      "fold_summary": {
+        "accuracy": {
+          "mean": 0.53,
+          "ci95_low": 0.3622604307536673,
+          "ci95_high": 0.6977395692463327
+        },
+        "sensitivity": {
+          "mean": 0.6599999999999999,
+          "ci95_low": 0.32452086150733445,
+          "ci95_high": 0.9954791384926653
+        },
+        "specificity": {
+          "mean": 0.4,
+          "ci95_low": 0.09585567724167299,
+          "ci95_high": 0.7041443227583271
+        },
+        "precision": {
+          "mean": 0.5208123249299719,
+          "ci95_low": 0.37061300869751734,
+          "ci95_high": 0.6710116411624264
+        },
+        "f1": {
+          "mean": 0.5681639928698752,
+          "ci95_low": 0.3650937880137589,
+          "ci95_high": 0.7712341977259914
+        },
+        "auc_roc": {
+          "mean": 0.5900000000000001,
+          "ci95_low": 0.36495375238920014,
+          "ci95_high": 0.8150462476108
+        }
+      },
+      "folds": [
+        {
+          "best_params": {
+            "clf__C": 1.0,
+            "clf__gamma": "scale",
+            "select__k": "all"
+          },
+          "inner_cv_auc": 0.7498469387755102,
+          "decision_threshold": 0.9572434288241093,
+          "accuracy": 0.45,
+          "sensitivity": 0.3,
+          "specificity": 0.6,
+          "precision": 0.42857142857142855,
+          "f1": 0.35294117647058826,
+          "auc_roc": 0.59
+        },
+        {
+          "best_params": {
+            "clf__C": 10.0,
+            "clf__gamma": "scale",
+            "select__k": 20
+          },
+          "inner_cv_auc": 0.6837755102040817,
+          "decision_threshold": 0.5046384071265011,
+          "accuracy": 0.45,
+          "sensitivity": 0.8,
+          "specificity": 0.1,
+          "precision": 0.47058823529411764,
+          "f1": 0.5925925925925926,
+          "auc_roc": 0.41000000000000003
+        },
+        {
+          "best_params": {
+            "clf__C": 10.0,
+            "clf__gamma": "scale",
+            "select__k": 30
+          },
+          "inner_cv_auc": 0.7845918367346939,
+          "decision_threshold": 0.7964398388781255,
+          "accuracy": 0.4,
+          "sensitivity": 0.5,
+          "specificity": 0.3,
+          "precision": 0.4166666666666667,
+          "f1": 0.45454545454545453,
+          "auc_roc": 0.41000000000000003
+        },
+        {
+          "best_params": {
+            "clf__C": 10.0,
+            "clf__gamma": "scale",
+            "select__k": 30
+          },
+          "inner_cv_auc": 0.7259693877551021,
+          "decision_threshold": 0.4673201815701934,
+          "accuracy": 0.65,
+          "sensitivity": 1.0,
+          "specificity": 0.3,
+          "precision": 0.5882352941176471,
+          "f1": 0.7407407407407407,
+          "auc_roc": 0.8
+        },
+        {
+          "best_params": {
+            "clf__C": 10.0,
+            "clf__gamma": 0.01,
+            "select__k": "all"
+          },
+          "inner_cv_auc": 0.7202551020408163,
+          "decision_threshold": 0.7263068340477881,
+          "accuracy": 0.7,
+          "sensitivity": 0.7,
+          "specificity": 0.7,
+          "precision": 0.7,
+          "f1": 0.7,
+          "auc_roc": 0.74
+        }
+      ]
+    },
+    "RandomForest": {
+      "evaluation_unit": "original",
+      "threshold_selection": "youden_inner",
+      "pooled": {
+        "original": {
+          "accuracy": {
+            "value": 0.6,
+            "ci95_low": 0.51,
+            "ci95_high": 0.69
+          },
+          "sensitivity": {
+            "value": 0.76,
+            "ci95_low": 0.64,
+            "ci95_high": 0.86
+          },
+          "specificity": {
+            "value": 0.44,
+            "ci95_low": 0.3,
+            "ci95_high": 0.58
+          },
+          "precision": {
+            "value": 0.5757575757575758,
+            "ci95_low": 0.5070422535211268,
+            "ci95_high": 0.6507936507936508
+          },
+          "f1": {
+            "value": 0.6551724137931034,
+            "ci95_low": 0.5739130434782609,
+            "ci95_high": 0.7317182055749128
+          },
+          "auc_roc": {
+            "value": 0.7476,
+            "ci95_low": 0.648995,
+            "ci95_high": 0.8418049999999999
+          },
+          "n_participants": 100,
+          "n_rows": 100,
+          "decision_thresholds": [
+            0.49523080801217745,
+            0.57,
+            0.59375,
+            0.6325000000000001,
+            0.6425000000000001
+          ]
+        },
+        "variant_mean": {
+          "accuracy": {
+            "value": 0.72,
+            "ci95_low": 0.64,
+            "ci95_high": 0.8
+          },
+          "sensitivity": {
+            "value": 0.58,
+            "ci95_low": 0.44,
+            "ci95_high": 0.72
+          },
+          "specificity": {
+            "value": 0.86,
+            "ci95_low": 0.76,
+            "ci95_high": 0.94
+          },
+          "precision": {
+            "value": 0.8055555555555556,
+            "ci95_low": 0.6923076923076923,
+            "ci95_high": 0.9166666666666666
+          },
+          "f1": {
+            "value": 0.6744186046511628,
+            "ci95_low": 0.5542168674698795,
+            "ci95_high": 0.7778070175438595
+          },
+          "auc_roc": {
+            "value": 0.7796,
+            "ci95_low": 0.6879599999999999,
+            "ci95_high": 0.8636
+          },
+          "n_participants": 100,
+          "n_rows": 100,
+          "decision_thresholds": [
+            0.49523080801217745,
+            0.57,
+            0.59375,
+            0.6325000000000001,
+            0.6425000000000001
+          ]
+        },
+        "recording": {
+          "accuracy": {
+            "value": 0.6928571428571428,
+            "ci95_low": 0.6257142857142857,
+            "ci95_high": 0.7585714285714286
+          },
+          "sensitivity": {
+            "value": 0.5457142857142857,
+            "ci95_low": 0.4342142857142857,
+            "ci95_high": 0.6571428571428571
+          },
+          "specificity": {
+            "value": 0.84,
+            "ci95_low": 0.7628571428571429,
+            "ci95_high": 0.9057142857142857
+          },
+          "precision": {
+            "value": 0.7732793522267206,
+            "ci95_low": 0.6855973831944947,
+            "ci95_high": 0.8602744458570559
+          },
+          "f1": {
+            "value": 0.6398659966499163,
+            "ci95_low": 0.5400194589165778,
+            "ci95_high": 0.7258864037611805
+          },
+          "auc_roc": {
+            "value": 0.7518857142857143,
+            "ci95_low": 0.668344081632653,
+            "ci95_high": 0.8299770408163265
+          },
+          "n_participants": 100,
+          "n_rows": 700,
+          "decision_thresholds": [
+            0.49523080801217745,
+            0.57,
+            0.59375,
+            0.6325000000000001,
+            0.6425000000000001
+          ]
+        }
+      },
+      "fold_summary": {
+        "accuracy": {
+          "mean": 0.6,
+          "ci95_low": 0.35166720035924715,
+          "ci95_high": 0.8483327996407528
+        },
+        "sensitivity": {
+          "mean": 0.76,
+          "ci95_low": 0.5522298732632864,
+          "ci95_high": 0.9677701267367136
+        },
+        "specificity": {
+          "mean": 0.44000000000000006,
+          "ci95_low": 0.06134337183605487,
+          "ci95_high": 0.8186566281639452
+        },
+        "precision": {
+          "mean": 0.5990447461035696,
+          "ci95_low": 0.3559304158561163,
+          "ci95_high": 0.8421590763510229
+        },
+        "f1": {
+          "mean": 0.6618993135011442,
+          "ci95_low": 0.4608970770708778,
+          "ci95_high": 0.8629015499314105
+        },
+        "auc_roc": {
+          "mean": 0.753,
+          "ci95_low": 0.5288289212561743,
+          "ci95_high": 0.9771710787438257
+        }
+      },
+      "folds": [
+        {
+          "best_params": {
+            "clf__max_depth": null,
+            "clf__n_estimators": 200,
+            "select__k": "all"
+          },
+          "inner_cv_auc": 0.8073724489795919,
+          "decision_threshold": 0.6325000000000001,
+          "accuracy": 0.5,
+          "sensitivity": 0.7,
+          "specificity": 0.3,
+          "precision": 0.5,
+          "f1": 0.5833333333333334,
+          "auc_roc": 0.7050000000000001
+        },
+        {
+          "best_params": {
+            "clf__max_depth": 6,
+            "clf__n_estimators": 200,
+            "select__k": 30
+          },
+          "inner_cv_auc": 0.7612244897959184,
+          "decision_threshold": 0.49523080801217745,
+          "accuracy": 0.55,
+          "sensitivity": 0.9,
+          "specificity": 0.2,
+          "precision": 0.5294117647058824,
+          "f1": 0.6666666666666666,
+          "auc_roc": 0.8200000000000002
+        },
+        {
+          "best_params": {
+            "clf__max_depth": null,
+            "clf__n_estimators": 400,
+            "select__k": "all"
+          },
+          "inner_cv_auc": 0.8225510204081632,
+          "decision_threshold": 0.57,
+          "accuracy": 0.35,
+          "sensitivity": 0.5,
+          "specificity": 0.2,
+          "precision": 0.38461538461538464,
+          "f1": 0.43478260869565216,
+          "auc_roc": 0.45999999999999996
+        },
+        {
+          "best_params": {
+            "clf__max_depth": null,
+            "clf__n_estimators": 200,
+            "select__k": 20
+          },
+          "inner_cv_auc": 0.8058673469387755,
+          "decision_threshold": 0.6425000000000001,
+          "accuracy": 0.85,
+          "sensitivity": 0.8,
+          "specificity": 0.9,
+          "precision": 0.8888888888888888,
+          "f1": 0.8421052631578947,
+          "auc_roc": 0.9
+        },
+        {
+          "best_params": {
+            "clf__max_depth": null,
+            "clf__n_estimators": 400,
+            "select__k": "all"
+          },
+          "inner_cv_auc": 0.7799744897959184,
+          "decision_threshold": 0.59375,
+          "accuracy": 0.75,
+          "sensitivity": 0.9,
+          "specificity": 0.6,
+          "precision": 0.6923076923076923,
+          "f1": 0.782608695652174,
+          "auc_roc": 0.88
+        }
+      ]
+    },
+    "XGBoost": {
+      "evaluation_unit": "original",
+      "threshold_selection": "youden_inner",
+      "pooled": {
+        "original": {
+          "accuracy": {
+            "value": 0.66,
+            "ci95_low": 0.57,
+            "ci95_high": 0.75
+          },
+          "sensitivity": {
+            "value": 0.68,
+            "ci95_low": 0.54,
+            "ci95_high": 0.8
+          },
+          "specificity": {
+            "value": 0.64,
+            "ci95_low": 0.5,
+            "ci95_high": 0.78
+          },
+          "precision": {
+            "value": 0.6538461538461539,
+            "ci95_low": 0.5624725877192982,
+            "ci95_high": 0.7555555555555555
+          },
+          "f1": {
+            "value": 0.6666666666666666,
+            "ci95_low": 0.5684210526315789,
+            "ci95_high": 0.7567567567567568
+          },
+          "auc_roc": {
+            "value": 0.7228,
+            "ci95_low": 0.61519,
+            "ci95_high": 0.81721
+          },
+          "n_participants": 100,
+          "n_rows": 100,
+          "decision_thresholds": [
+            0.7478531002998352,
+            0.9138789772987366,
+            0.9326373040676117,
+            0.9847901165485382,
+            0.9924770891666412
+          ]
+        },
+        "variant_mean": {
+          "accuracy": {
+            "value": 0.66,
+            "ci95_low": 0.59,
+            "ci95_high": 0.73
+          },
+          "sensitivity": {
+            "value": 0.36,
+            "ci95_low": 0.24,
+            "ci95_high": 0.5
+          },
+          "specificity": {
+            "value": 0.96,
+            "ci95_low": 0.9,
+            "ci95_high": 1.0
+          },
+          "precision": {
+            "value": 0.9,
+            "ci95_low": 0.7619047619047619,
+            "ci95_high": 1.0
+          },
+          "f1": {
+            "value": 0.5142857142857142,
+            "ci95_low": 0.36923076923076925,
+            "ci95_high": 0.6410493827160493
+          },
+          "auc_roc": {
+            "value": 0.7932,
+            "ci95_low": 0.70277,
+            "ci95_high": 0.8756
+          },
+          "n_participants": 100,
+          "n_rows": 100,
+          "decision_thresholds": [
+            0.7478531002998352,
+            0.9138789772987366,
+            0.9326373040676117,
+            0.9847901165485382,
+            0.9924770891666412
+          ]
+        },
+        "recording": {
+          "accuracy": {
+            "value": 0.6485714285714286,
+            "ci95_low": 0.5871428571428572,
+            "ci95_high": 0.7071428571428572
+          },
+          "sensitivity": {
+            "value": 0.42,
+            "ci95_low": 0.3171428571428571,
+            "ci95_high": 0.5257142857142857
+          },
+          "specificity": {
+            "value": 0.8771428571428571,
+            "ci95_low": 0.8114285714285714,
+            "ci95_high": 0.9314999999999996
+          },
+          "precision": {
+            "value": 0.7736842105263158,
+            "ci95_low": 0.6721268106514008,
+            "ci95_high": 0.8641304347826086
+          },
+          "f1": {
+            "value": 0.5444444444444444,
+            "ci95_low": 0.4401525437871214,
+            "ci95_high": 0.6374377958848564
+          },
+          "auc_roc": {
+            "value": 0.7523673469387755,
+            "ci95_low": 0.6767391836734694,
+            "ci95_high": 0.8225765306122449
+          },
+          "n_participants": 100,
+          "n_rows": 700,
+          "decision_thresholds": [
+            0.7478531002998352,
+            0.9138789772987366,
+            0.9326373040676117,
+            0.9847901165485382,
+            0.9924770891666412
+          ]
+        }
+      },
+      "fold_summary": {
+        "accuracy": {
+          "mean": 0.6599999999999999,
+          "ci95_low": 0.47688086859514367,
+          "ci95_high": 0.8431191314048562
+        },
+        "sensitivity": {
+          "mean": 0.6799999999999999,
+          "ci95_low": 0.4411611611900019,
+          "ci95_high": 0.918838838809998
+        },
+        "specificity": {
+          "mean": 0.64,
+          "ci95_low": 0.30452086150733443,
+          "ci95_high": 0.9754791384926655
+        },
+        "precision": {
+          "mean": 0.6875457875457875,
+          "ci95_low": 0.4458388219006626,
+          "ci95_high": 0.9292527531909125
+        },
+        "f1": {
+          "mean": 0.6645082538944432,
+          "ci95_low": 0.48459339570802445,
+          "ci95_high": 0.8444231120808621
+        },
+        "auc_roc": {
+          "mean": 0.7300000000000001,
+          "ci95_low": 0.5895217547063869,
+          "ci95_high": 0.8704782452936133
+        }
+      },
+      "folds": [
+        {
+          "best_params": {
+            "clf__max_depth": 3,
+            "clf__n_estimators": 200,
+            "select__k": "all"
+          },
+          "inner_cv_auc": 0.8104081632653061,
+          "decision_threshold": 0.9924770891666412,
+          "accuracy": 0.6,
+          "sensitivity": 0.4,
+          "specificity": 0.8,
+          "precision": 0.6666666666666666,
+          "f1": 0.5,
+          "auc_roc": 0.66
+        },
+        {
+          "best_params": {
+            "clf__max_depth": 3,
+            "clf__n_estimators": 200,
+            "select__k": 30
+          },
+          "inner_cv_auc": 0.7150510204081633,
+          "decision_threshold": 0.9326373040676117,
+          "accuracy": 0.7,
+          "sensitivity": 0.9,
+          "specificity": 0.5,
+          "precision": 0.6428571428571429,
+          "f1": 0.75,
+          "auc_roc": 0.75
+        },
+        {
+          "best_params": {
+            "clf__max_depth": 3,
+            "clf__n_estimators": 200,
+            "select__k": "all"
+          },
+          "inner_cv_auc": 0.814234693877551,
+          "decision_threshold": 0.7478531002998352,
+          "accuracy": 0.45,
+          "sensitivity": 0.6,
+          "specificity": 0.3,
+          "precision": 0.46153846153846156,
+          "f1": 0.5217391304347826,
+          "auc_roc": 0.6
+        },
+        {
+          "best_params": {
+            "clf__max_depth": 6,
+            "clf__n_estimators": 200,
+            "select__k": 20
+          },
+          "inner_cv_auc": 0.7865816326530612,
+          "decision_threshold": 0.9847901165485382,
+          "accuracy": 0.85,
+          "sensitivity": 0.7,
+          "specificity": 1.0,
+          "precision": 1.0,
+          "f1": 0.8235294117647058,
+          "auc_roc": 0.9
+        },
+        {
+          "best_params": {
+            "clf__max_depth": 6,
+            "clf__n_estimators": 200,
+            "select__k": "all"
+          },
+          "inner_cv_auc": 0.7535204081632653,
+          "decision_threshold": 0.9138789772987366,
+          "accuracy": 0.7,
+          "sensitivity": 0.8,
+          "specificity": 0.6,
+          "precision": 0.6666666666666666,
+          "f1": 0.7272727272727273,
+          "auc_roc": 0.74
+        }
+      ]
+    },
+    "SelectedByInnerCV": {
+      "evaluation_unit": "original",
+      "threshold_selection": "youden_inner",
+      "pooled": {
+        "original": {
+          "accuracy": {
+            "value": 0.62,
+            "ci95_low": 0.52,
+            "ci95_high": 0.71
+          },
+          "sensitivity": {
+            "value": 0.7,
+            "ci95_low": 0.58,
+            "ci95_high": 0.82
+          },
+          "specificity": {
+            "value": 0.54,
+            "ci95_low": 0.4,
+            "ci95_high": 0.68
+          },
+          "precision": {
+            "value": 0.603448275862069,
+            "ci95_low": 0.517841748768473,
+            "ci95_high": 0.6938775510204082
+          },
+          "f1": {
+            "value": 0.6481481481481481,
+            "ci95_low": 0.5576675257731959,
+            "ci95_high": 0.7339723986512976
+          },
+          "auc_roc": {
+            "value": 0.7352000000000001,
+            "ci95_low": 0.6335900000000001,
+            "ci95_high": 0.8300099999999999
+          },
+          "n_participants": 100,
+          "n_rows": 100,
+          "decision_thresholds": [
+            0.49523080801217745,
+            0.57,
+            0.59375,
+            0.6425000000000001,
+            0.9924770891666412
+          ]
+        },
+        "variant_mean": {
+          "accuracy": {
+            "value": 0.68,
+            "ci95_low": 0.6,
+            "ci95_high": 0.76
+          },
+          "sensitivity": {
+            "value": 0.5,
+            "ci95_low": 0.36,
+            "ci95_high": 0.64
+          },
+          "specificity": {
+            "value": 0.86,
+            "ci95_low": 0.76,
+            "ci95_high": 0.94
+          },
+          "precision": {
+            "value": 0.78125,
+            "ci95_low": 0.6551724137931034,
+            "ci95_high": 0.9090909090909091
+          },
+          "f1": {
+            "value": 0.6097560975609756,
+            "ci95_low": 0.47616071428571427,
+            "ci95_high": 0.7228915662650602
+          },
+          "auc_roc": {
+            "value": 0.7628,
+            "ci95_low": 0.668,
+            "ci95_high": 0.8500199999999999
+          },
+          "n_participants": 100,
+          "n_rows": 100,
+          "decision_thresholds": [
+            0.49523080801217745,
+            0.57,
+            0.59375,
+            0.6425000000000001,
+            0.9924770891666412
+          ]
+        },
+        "recording": {
+          "accuracy": {
+            "value": 0.6671428571428571,
+            "ci95_low": 0.6,
+            "ci95_high": 0.7328571428571429
+          },
+          "sensitivity": {
+            "value": 0.49714285714285716,
+            "ci95_low": 0.38,
+            "ci95_high": 0.6142857142857143
+          },
+          "specificity": {
+            "value": 0.8371428571428572,
+            "ci95_low": 0.76,
+            "ci95_high": 0.9057142857142857
+          },
+          "precision": {
+            "value": 0.7532467532467533,
+            "ci95_low": 0.6594821761416588,
+            "ci95_high": 0.8471103076216712
+          },
+          "f1": {
+            "value": 0.5989672977624785,
+            "ci95_low": 0.4910361681329424,
+            "ci95_high": 0.6915831451157537
+          },
+          "auc_roc": {
+            "value": 0.7273469387755103,
+            "ci95_low": 0.6443588775510204,
+            "ci95_high": 0.803448163265306
+          },
+          "n_participants": 100,
+          "n_rows": 700,
+          "decision_thresholds": [
+            0.49523080801217745,
+            0.57,
+            0.59375,
+            0.6425000000000001,
+            0.9924770891666412
+          ]
+        }
+      },
+      "fold_summary": {
+        "accuracy": {
+          "mean": 0.62,
+          "ci95_low": 0.381161161190002,
+          "ci95_high": 0.858838838809998
+        },
+        "sensitivity": {
+          "mean": 0.7,
+          "ci95_low": 0.40880398072098467,
+          "ci95_high": 0.9911960192790152
+        },
+        "specificity": {
+          "mean": 0.54,
+          "ci95_low": 0.1319475716050466,
+          "ci95_high": 0.9480524283949534
+        },
+        "precision": {
+          "mean": 0.632378079436903,
+          "ci95_low": 0.3979751693400021,
+          "ci95_high": 0.866780989533804
+        },
+        "f1": {
+          "mean": 0.6452326468344773,
+          "ci95_low": 0.4270809366157973,
+          "ci95_high": 0.8633843570531574
+        },
+        "auc_roc": {
+          "mean": 0.744,
+          "ci95_low": 0.5147792748690534,
+          "ci95_high": 0.9732207251309466
+        }
+      },
+      "folds": [
+        {
+          "chosen_model": "XGBoost",
+          "best_params": {
+            "clf__max_depth": 3,
+            "clf__n_estimators": 200,
+            "select__k": "all"
+          },
+          "inner_cv_auc": 0.8104081632653061,
+          "decision_threshold": 0.9924770891666412,
+          "accuracy": 0.6,
+          "sensitivity": 0.4,
+          "specificity": 0.8,
+          "precision": 0.6666666666666666,
+          "f1": 0.5,
+          "auc_roc": 0.66
+        },
+        {
+          "chosen_model": "RandomForest",
+          "best_params": {
+            "clf__max_depth": 6,
+            "clf__n_estimators": 200,
+            "select__k": 30
+          },
+          "inner_cv_auc": 0.7612244897959184,
+          "decision_threshold": 0.49523080801217745,
+          "accuracy": 0.55,
+          "sensitivity": 0.9,
+          "specificity": 0.2,
+          "precision": 0.5294117647058824,
+          "f1": 0.6666666666666666,
+          "auc_roc": 0.8200000000000002
+        },
+        {
+          "chosen_model": "RandomForest",
+          "best_params": {
+            "clf__max_depth": null,
+            "clf__n_estimators": 400,
+            "select__k": "all"
+          },
+          "inner_cv_auc": 0.8225510204081632,
+          "decision_threshold": 0.57,
+          "accuracy": 0.35,
+          "sensitivity": 0.5,
+          "specificity": 0.2,
+          "precision": 0.38461538461538464,
+          "f1": 0.43478260869565216,
+          "auc_roc": 0.45999999999999996
+        },
+        {
+          "chosen_model": "RandomForest",
+          "best_params": {
+            "clf__max_depth": null,
+            "clf__n_estimators": 200,
+            "select__k": 20
+          },
+          "inner_cv_auc": 0.8058673469387755,
+          "decision_threshold": 0.6425000000000001,
+          "accuracy": 0.85,
+          "sensitivity": 0.8,
+          "specificity": 0.9,
+          "precision": 0.8888888888888888,
+          "f1": 0.8421052631578947,
+          "auc_roc": 0.9
+        },
+        {
+          "chosen_model": "RandomForest",
+          "best_params": {
+            "clf__max_depth": null,
+            "clf__n_estimators": 400,
+            "select__k": "all"
+          },
+          "inner_cv_auc": 0.7799744897959184,
+          "decision_threshold": 0.59375,
+          "accuracy": 0.75,
+          "sensitivity": 0.9,
+          "specificity": 0.6,
+          "precision": 0.6923076923076923,
+          "f1": 0.782608695652174,
+          "auc_roc": 0.88
+        }
+      ]
+    }
+  },
+  "threshold_check": {
+    "applies_to": "SelectedByInnerCV",
+    "basis": "pooled participant-level metrics, point",
+    "evaluation_unit": "original",
+    "result": {
+      "sensitivity_pass": false,
+      "specificity_pass": false,
+      "auc_roc_pass": false
+    }
+  },
+  "final_model": {
+    "name": "XGBoost",
+    "best_params": {
+      "clf__max_depth": 6,
+      "clf__n_estimators": 200,
+      "select__k": "all"
+    },
+    "cv_auc_by_model": {
+      "LogisticRegression": 0.6616300366300365,
+      "SVM-RBF": 0.6977367870225014,
+      "RandomForest": 0.7729755363683937,
+      "XGBoost": 0.7899659863945578
+    },
+    "decision_threshold": 0.9861501455307007,
+    "threshold_selection": "youden_inner"
+  },
+  "augmentation_diagnostics": {
+    "within_participant_share": {
+      "median": 0.29671014952713504,
+      "n_features_below_5pct": 10,
+      "per_feature": {
+        "gait_cycle_time_s": 0.05908737678768625,
+        "cadence_steps_per_min": 0.06963933498383998,
+        "stride_length": 0.8432745941023231,
+        "step_width": 0.0051923809012589415,
+        "gait_speed": 0.8375500436626621,
+        "stance_time_pct": 0.6510739706786887,
+        "swing_time_pct": 0.6510739706786888,
+        "ShoulderFlexion_L_range": 0.32639275334761336,
+        "ShoulderFlexion_L_sd": 0.2498189200612676,
+        "ShoulderFlexion_R_range": 0.22831598296320282,
+        "ShoulderFlexion_R_sd": 0.18067084226783983,
+        "ElbowFlexion_L_range": 0.15766611287983254,
+        "ElbowFlexion_L_sd": 0.12345193612630452,
+        "ElbowFlexion_R_range": 0.1613131473961992,
+        "ElbowFlexion_R_sd": 0.12761253900712896,
+        "WristFlexion_L_range": 0.637712797597952,
+        "WristFlexion_L_sd": 0.5586586692940922,
+        "WristFlexion_R_range": 0.6529636277913545,
+        "WristFlexion_R_sd": 0.5673711463028609,
+        "HipFlexion_L_range": 0.6291183029054174,
+        "HipFlexion_L_sd": 0.5856563032183008,
+        "HipFlexion_R_range": 0.5731795683659929,
+        "HipFlexion_R_sd": 0.5046146708054734,
+        "KneeFlexion_L_range": 0.2987108508019704,
+        "KneeFlexion_L_sd": 0.274911517300024,
+        "KneeFlexion_R_range": 0.2947094482522996,
+        "KneeFlexion_R_sd": 0.2686721610443627,
+        "AnkleDorsiflexion_L_range": 0.6417665008069996,
+        "AnkleDorsiflexion_L_sd": 0.5028298387881919,
+        "AnkleDorsiflexion_R_range": 0.5644128796525607,
+        "AnkleDorsiflexion_R_sd": 0.4112713293273865,
+        "HipAbduction_L_range": 0.6942758329671248,
+        "HipAbduction_L_sd": 0.6294078478357338,
+        "HipAbduction_R_range": 0.4501724518092098,
+        "HipAbduction_R_sd": 0.44782876893370205,
+        "ShoulderAbduction_L_range": 0.5360065370574874,
+        "ShoulderAbduction_L_sd": 0.464256076705296,
+        "ShoulderAbduction_R_range": 0.33262338185164086,
+        "ShoulderAbduction_R_sd": 0.28774114000428247,
+        "symmetry_joint_ShoulderLeft_ShoulderRight": 0.0011953124532433905,
+        "symmetry_joint_ElbowLeft_ElbowRight": 0.004271650512166418,
+        "symmetry_joint_WristLeft_WristRight": 0.0044746937612250475,
+        "symmetry_joint_HandLeft_HandRight": 0.004500005273413346,
+        "symmetry_joint_HandTipLeft_HandTipRight": 0.0046396322783497325,
+        "symmetry_joint_HipLeft_HipRight": 0.09902863230651851,
+        "symmetry_joint_KneeLeft_KneeRight": 0.004046708579384363,
+        "symmetry_joint_AnkleLeft_AnkleRight": 0.005449231481195244,
+        "symmetry_joint_FootLeft_FootRight": 0.001987494454745437,
+        "symmetry_angle_ShoulderFlexion": 0.12353821342737772,
+        "symmetry_angle_ElbowFlexion": 0.026758090926208525,
+        "symmetry_angle_WristFlexion": 0.6138721618177411,
+        "symmetry_angle_HipFlexion": 0.5005694959248583,
+        "symmetry_angle_KneeFlexion": 0.09157200345061067,
+        "symmetry_angle_AnkleDorsiflexion": 0.27535527045087643,
+        "symmetry_angle_HipAbduction": 0.35019194625162375,
+        "symmetry_angle_ShoulderAbduction": 0.050781199492342055
+      }
+    },
+    "original_vs_variants_shift": {
+      "n_participants": 100,
+      "median_abs_shift_sd": 0.35599193232610227,
+      "largest": [
+        {
+          "feature": "WristFlexion_R_range",
+          "median_shift_sd": -1.4604295903762843
+        },
+        {
+          "feature": "WristFlexion_L_range",
+          "median_shift_sd": -1.2543652727158732
+        },
+        {
+          "feature": "HipAbduction_L_range",
+          "median_shift_sd": -1.222443465995246
+        },
+        {
+          "feature": "WristFlexion_R_sd",
+          "median_shift_sd": -1.2166427568554048
+        },
+        {
+          "feature": "HipFlexion_L_range",
+          "median_shift_sd": -1.2018775545759492
+        },
+        {
+          "feature": "HipFlexion_R_range",
+          "median_shift_sd": -1.167938122540436
+        },
+        {
+          "feature": "WristFlexion_L_sd",
+          "median_shift_sd": -1.129413516860649
+        },
+        {
+          "feature": "HipFlexion_L_sd",
+          "median_shift_sd": -1.029292994725779
+        }
+      ]
+    }
+  },
+  "exploratory_deep_models": {
+    "run": false,
+    "models": null,
+    "note": "not run: the --deep flag was not given. This is not a result about the deep models - they were not evaluated on this run."
+  }
+}

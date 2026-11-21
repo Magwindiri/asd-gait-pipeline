@@ -4,10 +4,13 @@ be traced back to its inputs.
   run_manifest.json        - data source, seeds, package versions, the
                              configuration that matters for the results,
                              Section 3.6.5 verdicts, Section 3.6.6 per-fold
-                             and pooled metrics (every evaluation unit), the
-                             final model and its hyperparameters, the
-                             threshold check, augmentation diagnostics and,
-                             with --deep, the deep models' loss histories.
+                             and pooled metrics (every evaluation unit), each
+                             model's pooled out-of-fold predictions in the
+                             evaluation unit (for ROC curves), XGBoost's
+                             per-round loss history, the final model and its
+                             hyperparameters, the threshold check,
+                             augmentation diagnostics and, with --deep, the
+                             deep models' loss histories.
   deployment_model.joblib  - a bundle: the fitted pipeline plus everything
                              needed to use it correctly (feature names,
                              decision threshold, data source). predict.py
@@ -75,7 +78,7 @@ def _jsonable(obj):
 
 
 def _model_block(res: dict) -> dict:
-    return {
+    block = {
         "evaluation_unit": res["evaluation_unit"],
         "threshold_selection": res.get("threshold_selection", "fixed"),
         "pooled": res["pooled"],
@@ -83,6 +86,18 @@ def _model_block(res: dict) -> dict:
                          for m, vals in res["summary"].items()},
         "folds": [{k: v for k, v in f.items()} for f in res["folds"]],
     }
+    # per-fold training curves: XGBoost's per-round loss (classical) and the
+    # deep models' per-epoch loss, one {"train_loss", "heldout_loss"} per fold
+    if res.get("loss_history"):
+        block["loss_history"] = res["loss_history"]
+    # the pooled out-of-fold predictions behind "pooled" in the evaluation
+    # unit - one row per held-out child - so ROC curves can be drawn and
+    # every pooled metric recomputed from the manifest alone
+    oof = (res.get("oof") or {}).get(res["evaluation_unit"])
+    if oof is not None:
+        block["oof_predictions"] = {"unit": res["evaluation_unit"],
+                                    **{k: oof[k] for k in ("pid", "y", "score", "threshold")}}
+    return block
 
 
 def _stats_block(stats_results: list[dict]) -> dict:

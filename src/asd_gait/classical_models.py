@@ -43,8 +43,18 @@ XGBoost
 config.ALLOW_XGBOOST_FALLBACK is True, in which case scikit-learn's
 HistGradientBoostingClassifier is used and labelled as a substitute
 everywhere it is reported.
+
+For every outer fold, the per-round log loss of the tuned XGBoost model is
+recorded in results["XGBoost"]["loss_history"] (and run_manifest.json), so
+its convergence can be plotted like the deep models'. "train_loss" is on
+the fold's training recordings and "heldout_loss" on the held-out
+children's augmented recordings. Each round's loss is computed from the
+already-fitted booster's first k trees, so recording it never changes
+training, tuning or model choice. The substitute records no history.
 """
 from __future__ import annotations
+import warnings
+
 import numpy as np
 
 from sklearn.base import clone
@@ -55,6 +65,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.svm import SVC
 from sklearn.ensemble import RandomForestClassifier, HistGradientBoostingClassifier
 from sklearn.model_selection import StratifiedGroupKFold, GridSearchCV
+from sklearn.metrics import log_loss
 
 from asd_gait.config import (CLASSICAL_GRIDS, SELECT_K_GRID, INNER_K, THRESHOLDS, SEEDS,
                     EVALUATION_UNIT, EVALUATION_UNITS, THRESHOLD_BASIS,
@@ -73,6 +84,37 @@ except ImportError:
 POSITIVE_LABEL = "ASD"  # sensitivity == recall on ASD, specificity == recall on TD
 MODEL_NAMES = ("LogisticRegression", "SVM-RBF", "RandomForest", "XGBoost")
 SELECTED = "SelectedByInnerCV"
+
+
+# sklearn 1.9 deprecated SVC(probability=True); 1.11 removes it. The warning
+# is raised inside SVC.fit, so it fires once per fit - about 600 times in a
+# full run. It cannot be thinned out with a "once" or "default" filter:
+# sklearn re-enters warnings.catch_warnings() for every dispatched fit
+# (sklearn/utils/parallel.py), which resets the registry Python uses to
+# remember what it has already shown, so those actions still print every
+# time. Only "ignore" has any effect, so the warning is suppressed and this
+# one note is printed in its place.
+SVC_PROBABILITY_NOTE = (
+    "sklearn 1.9 deprecates SVC(probability=True) and 1.11 removes it, along with "
+    "SVC.predict_proba, which the SVM-RBF model here depends on. Its per-fit "
+    "FutureWarning is suppressed for this run; upgrading past 1.10 will break the run. "
+    "To migrate: CalibratedClassifierCV(SVC(...), ensemble=False), with the "
+    "CLASSICAL_GRIDS['SVM-RBF'] keys becoming clf__estimator__C / "
+    "clf__estimator__gamma. That changes SVM-RBF's probabilities and so its "
+    "results - do it deliberately, not in the middle of a comparison."
+)
+
+
+def silence_svc_probability_warning() -> str:
+    """Suppresses the per-fit SVC(probability=True) deprecation warning and
+    returns the single note to print instead of its ~600 copies.
+
+    Called from an entry point rather than at import, so importing this
+    module never quietly changes a caller's warning filters."""
+    warnings.filterwarnings("ignore",
+                            message="The `probability` parameter was deprecated",
+                            category=FutureWarning)
+    return SVC_PROBABILITY_NOTE
 
 
 def xgboost_status() -> dict:
@@ -136,6 +178,31 @@ def _positive_scores(estimator, X: np.ndarray) -> np.ndarray:
     return estimator.predict_proba(X)[:, list(estimator.classes_).index(1)]
 
 
+def xgb_loss_history(pipeline: Pipeline, X_tr: np.ndarray, y_tr: np.ndarray,
+                     X_te: np.ndarray, y_te: np.ndarray) -> dict | None:
+    """Per-boosting-round log loss of a FITTED XGBoost pipeline, on its
+    training data and on held-out data.
+
+    Round k's loss uses the predictions of the first k trees
+    (iteration_range), so the curve describes the model exactly as it was
+    fitted and nothing is retrained. Returns None if the pipeline's
+    classifier is not an XGBClassifier (e.g. the HistGradientBoosting
+    substitute)."""
+    clf = pipeline.named_steps["clf"]
+    if not (_HAVE_XGB and isinstance(clf, XGBClassifier)):
+        return None
+    prep = pipeline[:-1]
+    Z_tr, Z_te = prep.transform(X_tr), prep.transform(X_te)
+    pos = list(clf.classes_).index(1)
+    history = {"train_loss": [], "heldout_loss": []}
+    for k in range(1, clf.get_booster().num_boosted_rounds() + 1):
+        for key, Z, y in (("train_loss", Z_tr, y_tr), ("heldout_loss", Z_te, y_te)):
+            # float64, so log_loss clips at float64 eps rather than float32's
+            p = clf.predict_proba(Z, iteration_range=(0, k))[:, pos].astype(float)
+            history[key].append(float(log_loss(y, p, labels=[0, 1])))
+    return history
+
+
 def _tuned_threshold(estimator, X_tr: np.ndarray, y_tr: np.ndarray, g_tr: np.ndarray,
                      inner: list, X_orig: np.ndarray | None, pid_orig: np.ndarray | None,
                      evaluation_unit: str) -> float:
@@ -191,6 +258,8 @@ def nested_cv_classical(X: np.ndarray, y: np.ndarray, groups: np.ndarray,
 
     names = list(model_names) + [SELECTED]
     results = {n: {"folds": [], "oof": empty_oof(X_orig is not None)} for n in names}
+    if "XGBoost" in results:
+        results["XGBoost"]["loss_history"] = []
 
     for fold_i, train_idx, test_idx in outer_splits(X, y, groups):
         X_tr, y_tr, g_tr = X[train_idx], y[train_idx], groups[train_idx]
@@ -209,6 +278,10 @@ def nested_cv_classical(X: np.ndarray, y: np.ndarray, groups: np.ndarray,
             fold_record = {"best_params": search.best_params_,
                            "inner_cv_auc": float(search.best_score_)}
             record_fold(results[name], fold_record, scored, evaluation_unit, threshold)
+            if name == "XGBoost":
+                history = xgb_loss_history(est, X_tr, y_tr, X[test_idx], y[test_idx])
+                if history is not None:
+                    results[name]["loss_history"].append(history)
             if fold_best is None or search.best_score_ > fold_best[1]:
                 fold_best = (name, float(search.best_score_), search.best_params_, scored,
                              threshold)
@@ -297,6 +370,7 @@ if __name__ == "__main__":
     X, _, y_str, pid, source = load_train_cache()
     X_orig, _, y_orig, pid_orig, _ = load_stats_cache()
     y = encode_labels(y_str)
+    print(f"Note: {silence_svc_probability_warning()}")
     print(f"data source: {source}; XGBoost slot: {xgboost_status()}")
     results = nested_cv_classical(X, y, pid, X_orig=X_orig, pid_orig=pid_orig)
     print(f"threshold selection: {THRESHOLD_SELECTION}")

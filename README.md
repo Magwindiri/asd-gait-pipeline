@@ -25,6 +25,7 @@ Optional extras:
 |---------|--------------------|---------------------------------------------------------------|
 | `boost` | xgboost            | The XGBoost model. Required for a full run.                   |
 | `excel` | pandas, openpyxl   | Converting the `.xlsx` dataset                                |
+| `plot`  | matplotlib         | Plotting training curves (`python -m asd_gait.plot_loss`)     |
 | `dev`   | pytest             | Running the tests                                             |
 | `fast`  | fastdtw            | 10–50x faster calculation of the left/right symmetry features |
 | `deep`  | torch              | The exploratory LSTM, GRU and ST-GCN models (`--deep`)        |
@@ -127,6 +128,15 @@ To load a model that failed the deployment check, for inspection only, add `--al
 - **Decision threshold:** chosen to maximise Youden's J using training children only.
 - **Reported result:** the `SelectedByInnerCV` row. In each fold, the best algorithm is chosen by inner-CV AUC, so this row estimates the performance of the whole procedure.
 - **Pooled metrics:** results for all 100 held-out children are pooled, with 95% CIs from a bootstrap that resamples children.
+- **ROC curves:** `python -m asd_gait.plot_roc` draws one ROC curve per model from the same pooled held-out predictions, which are saved in `run_manifest.json` as `oof_predictions`. Each curve's AUC is therefore the reported pooled AUC.
+  - `SelectedByInnerCV` is drawn in thick black. Its predictions come from whichever model each fold chose, so its curve is not any single model's.
+  - The deep models appear as dashed lines when the run used `--deep`.
+  - The dot on each curve marks the model's actual sensitivity and 1 − specificity at the thresholds the folds chose. A dot well below its curve means the threshold, not the model's ability to separate the groups, is costing performance.
+- **Loss curves:** `python -m asd_gait.plot_loss` plots XGBoost's log loss after each boosting round, with one colour per outer fold. Dashed lines are training loss on the fold's training recordings; solid lines are held-out loss on the held-out children's augmented recordings. The curves are saved in `run_manifest.json` as `loss_history`.
+  - Each round's loss is calculated from the already-fitted model's first k trees, so recording it never changes training, tuning or model choice. The held-out curve is for monitoring only.
+  - With `--model LSTM`, `GRU` or `ST-GCN`, it plots a deep model's loss per epoch instead (needs a `--deep` run).
+  - Logistic Regression, SVM-RBF and Random Forest have no loss curve, because they are not trained in rounds.
+  - A held-out curve that reaches its lowest point and then rises while the training curve keeps falling is a sign of overfitting.
 
 All settings are in [`src/asd_gait/config.py`](src/asd_gait/config.py): hyperparameter grids, random seeds, thresholds and the evaluation unit.
 
@@ -145,6 +155,8 @@ src/asd_gait/
   classical_models.py       the four models, nested CV and final model
   deep_models.py            exploratory LSTM, GRU and ST-GCN
   metrics.py                metrics, threshold choice and bootstrap CIs
+  plot_loss.py              plots training curves from run_manifest.json
+  plot_roc.py               plots ROC curves for all models from run_manifest.json
   diagnostics.py            data diagnostics
   run_manifest.py           run_manifest.json and the deployment bundle
   run_all.py                runs the full pipeline (asd-gait-run)
@@ -157,7 +169,12 @@ tests/                      pytest suite
 ```bash
 python -m asd_gait.feature_cache    # build a synthetic feature cache only
 python -m asd_gait.stats_tests      # Section 3.6.5 tests on an existing cache_stats.npz
+python -m asd_gait.plot_loss        # XGBoost loss per boosting round -> loss_XGBoost.png
+python -m asd_gait.plot_loss --model LSTM --show   # a deep model's curves (needs a --deep run)
+python -m asd_gait.plot_roc         # ROC curves for every model -> roc_curves.png
 ```
+
+Both plot scripts read `run_manifest.json` and need the `plot` extra (`pip install -e ".[plot]"`). In the ROC plot, the dot on each curve is the model's actual sensitivity and specificity at the thresholds the folds chose.
 
 Always use `python -m asd_gait.<module>`, not `python <file>.py`. Running a file directly breaks the package imports.
 

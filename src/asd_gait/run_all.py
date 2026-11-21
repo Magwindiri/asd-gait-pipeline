@@ -37,7 +37,8 @@ from asd_gait.feature_cache import (build_feature_caches, save_caches, load_stat
                            load_train_cache, caches_exist)
 from asd_gait.stats_tests import run_group_difference_tests, summarise
 from asd_gait.classical_models import (nested_cv_classical, fit_final_model, check_thresholds,
-                              encode_labels, display_name, xgboost_status, MODEL_NAMES, SELECTED)
+                              encode_labels, display_name, xgboost_status, MODEL_NAMES, SELECTED,
+                              silence_svc_probability_warning)
 from asd_gait.diagnostics import augmentation_report, format_report
 from asd_gait.run_manifest import write_manifest, save_deployment_artifact
 
@@ -192,11 +193,13 @@ def print_section_366(X_train, y_train_str, pid_train, X_orig, pid_orig):
 
 def main(argv=None):
     args = parse_args(argv)
+    note = silence_svc_probability_warning()
     stats, train, source = get_features(args)
     X_stats, S_stats, y_stats, pid_stats = stats
     X_train, S_train, y_train_str, pid_train = train
 
     print_banner(source)
+    print(f"\nNote: {note}")
     aug = augmentation_report(X_train, pid_train, X_stats, pid_stats)
     print("\nAugmentation diagnostics:\n" + format_report(aug))
 
