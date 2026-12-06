@@ -1,8 +1,12 @@
 """Persists what a run of run_all.py decided, so every reported number can
 be traced back to its inputs.
 
-  run_manifest.json        - data source, seeds, package versions, the
+  run_manifest.json        - data source, the git commit (and whether the
+                             working tree had uncommitted changes), seeds,
+                             package versions, the
                              configuration that matters for the results,
+                             every input recording file (role, participant,
+                             group, variant, path, SHA-256, frame count),
                              Section 3.6.5 verdicts, Section 3.6.6 per-fold
                              and pooled metrics (every evaluation unit), each
                              model's pooled out-of-fold predictions in the
@@ -10,7 +14,14 @@ be traced back to its inputs.
                              per-round loss history, the final model and its
                              hyperparameters, the threshold check,
                              augmentation diagnostics and, with --deep, the
-                             deep models' loss histories.
+                             LSTM / GRU / ST-GCN results in the same form
+                             (per-fold and pooled metrics, out-of-fold
+                             predictions, per-epoch loss) plus each model's
+                             spec and per-fold grid scores, seed,
+                             parameter count and saved-weights path and
+                             SHA-256, plus the PyTorch runtime (device,
+                             threads, determinism). Every model's folds
+                             list their held-out participant IDs.
   deployment_model.joblib  - a bundle: the fitted pipeline plus everything
                              needed to use it correctly (feature names,
                              decision threshold, data source). predict.py
@@ -48,6 +59,31 @@ def package_versions() -> dict:
     return out
 
 
+def code_version(repo_dir: str | Path | None = None) -> dict:
+    """The git commit the run's code came from, and whether tracked files
+    had uncommitted changes (dirty=True means the commit alone does not
+    reproduce the run; modified_files lists what differed). Untracked files
+    are not counted. Never fails: without git or outside a repository it
+    says so."""
+    import subprocess
+    repo_dir = Path(repo_dir) if repo_dir else Path(__file__).resolve().parents[2]
+
+    def git(*args):
+        # rstrip only: porcelain lines start with a meaningful space (" M file")
+        return subprocess.run(["git", *args], cwd=repo_dir, capture_output=True,
+                              text=True, check=True, timeout=10).stdout.rstrip()
+    try:
+        commit = git("rev-parse", "HEAD")
+        changes = git("status", "--porcelain", "--untracked-files=no").splitlines()
+        return {"git_commit": commit,
+                "git_branch": git("rev-parse", "--abbrev-ref", "HEAD"),
+                "dirty": bool(changes),
+                "modified_files": [line[3:] for line in changes]}
+    except (OSError, subprocess.SubprocessError) as exc:
+        return {"git_commit": None, "dirty": None,
+                "note": f"code version not recorded: {type(exc).__name__}"}
+
+
 def config_snapshot() -> dict:
     keys = ("OUTER_K", "INNER_K", "SEEDS", "CLASSICAL_GRIDS", "SELECT_K_GRID", "DEEP_GRIDS",
             "THRESHOLDS", "DECISION_THRESHOLD", "THRESHOLD_SELECTION",
@@ -56,6 +92,7 @@ def config_snapshot() -> dict:
             "EVAL_BOOTSTRAP_N", "FDR_Q", "BOOTSTRAP_N", "COHENS_D_MODERATE",
             "RANK_BISERIAL_MODERATE", "ALPHA_NORMALITY", "STATS_DERIVED_FEATURES",
             "N_FRAMES_NORM", "SG_WINDOW", "SG_POLYORDER", "DEEP_EPOCHS", "DEEP_BATCH_SIZE",
+            "DEEP_DEVICE",
             "ALLOW_XGBOOST_FALLBACK")
     return {k: getattr(config, k) for k in keys}
 
@@ -129,18 +166,44 @@ def _stats_block(stats_results: list[dict]) -> dict:
     }
 
 
+INPUT_ROLES = {
+    "original": "one non-augmented recording per child. Section 3.6.5 statistics; in "
+                "Section 3.6.6 only scored (held-out children) and used to set decision "
+                "thresholds from training children - never fitted on.",
+    "augmented": "the augmented variants. Section 3.6.6 model training and tuning "
+                 "(and the deep models, with --deep).",
+}
+
+
+def _input_files_block(input_files: list[dict] | None, data_source: str) -> dict:
+    """The per-file record of which recordings went into the run."""
+    if input_files:
+        counts = {role: sum(f["role"] == role for f in input_files) for role in INPUT_ROLES}
+        return {"recorded": True, "n_files": len(input_files),
+                "n_by_role": counts, "roles": INPUT_ROLES, "files": input_files}
+    if data_source == "synthetic":
+        note = "synthetic data: generated in memory, no recording files were read."
+    else:
+        note = ("not recorded: the features came from a cache written before file listings "
+                "were kept. Re-run without --use-cache to record them.")
+    return {"recorded": False, "files": None, "note": note}
+
+
 def write_manifest(*, data_source: str, stats_results: list[dict], clf_results: dict,
                    final_model: dict, thresh: dict, xgboost_status: dict,
                    augmentation: dict | None = None, deep_results: dict | None = None,
+                   input_files: list[dict] | None = None, deep_error: str | None = None,
                    path: str | Path = DEFAULT_MANIFEST_PATH) -> dict:
     from asd_gait.classical_models import SELECTED
     manifest = {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "data_source": data_source,
         "command": " ".join(sys.argv),
+        "code_version": code_version(),
         "package_versions": package_versions(),
         "xgboost_slot": xgboost_status,
         "config": config_snapshot(),
+        "input_files": _input_files_block(input_files, data_source),
         "section_3_6_5_statistics": _stats_block(stats_results),
         "section_3_6_6_classical_models": {n: _model_block(r) for n, r in clf_results.items()},
         "threshold_check": {
@@ -156,8 +219,21 @@ def write_manifest(*, data_source: str, stats_results: list[dict], clf_results: 
     if deep_results:
         manifest["exploratory_deep_models"] = {
             "run": True,
-            "models": {n: {**_model_block(r), "loss_history": r["loss_history"]}
+            "eligible_for_deployment": False,
+            "note": "exploratory comparison only: same outer/inner folds and evaluation unit "
+                    "as the classical models, but a fixed decision threshold, so compare on "
+                    "AUC-ROC; never considered for the deployment model.",
+            "runtime": next((r["runtime"] for r in deep_results.values()
+                             if r.get("runtime")), None),
+            "models": {n: {**({"spec": r["spec"]} if r.get("spec") else {}),
+                           **_model_block(r), "loss_history": r["loss_history"]}
                        for n, r in deep_results.items()},
+        }
+    elif deep_error:
+        manifest["exploratory_deep_models"] = {
+            "run": False,
+            "models": None,
+            "note": f"requested with --deep but not run: {deep_error}",
         }
     else:
         # recorded explicitly: an absent key reads as "not applicable", and a

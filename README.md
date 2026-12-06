@@ -28,7 +28,7 @@ Optional extras:
 | `plot`  | matplotlib         | Plotting training curves (`python -m asd_gait.plot_loss`)     |
 | `dev`   | pytest             | Running the tests                                             |
 | `fast`  | fastdtw            | 10–50x faster calculation of the left/right symmetry features |
-| `deep`  | torch              | The exploratory LSTM, GRU and ST-GCN models (`--deep`)        |
+| `deep`  | torch              | The exploratory LSTM, GRU and ST-GCN models (`--deep`). For GPU training, see [Training the deep models on a GPU](#training-the-deep-models-on-a-gpu) |
 
 ## Quick start
 
@@ -84,16 +84,38 @@ Each run writes:
 
 | File                               | Contents                                                                                       |
 |------------------------------------|------------------------------------------------------------------------------------------------|
-| `run_manifest.json`                | All metrics, the configuration, random seeds and package versions, so the run can be reproduced |
+| `run_manifest.json`                | All metrics, the configuration, random seeds and package versions, so the run can be reproduced. `code_version` gives the git commit and whether there were uncommitted changes (`dirty`). Under `input_files`, every recording file the run read, with its role (`original` or `augmented`), participant ID, group, variant, path, SHA-256 hash and frame count. Each fold lists its held-out children (`heldout_pids`) |
 | `deployment_model.joblib`          | The final fitted model and its decision threshold                                              |
 | `deployment_model.meta.json`       | Model metadata, including the `deployable` flag                                                |
 | `cache_stats.npz`, `cache_train.npz` | Extracted features, reused by `--use-cache`                                                  |
+| `deep_models/<model>_fold<k>.pt`   | With `--deep` only: each outer fold's fitted LSTM, GRU and ST-GCN weights                      |
+
+Commit your code before a run you will report. A manifest with `"dirty": true` was produced by code that differs from the recorded commit; `modified_files` lists the files that differed.
 
 ### The deployment check
 
 The selected model counts as **deployable** only if its pooled sensitivity, specificity and AUC-ROC are all at least **0.80**. These targets are set by `THRESHOLDS` in `config.py`.
 
 If any of the three falls short, the run still completes, but the model is saved with `deployable=false` and `asd-gait-predict` will refuse to use it.
+
+### Training the deep models on a GPU
+
+With `--deep`, the LSTM, GRU and ST-GCN models train on an NVIDIA GPU if PyTorch can see one, and on the CPU otherwise. The console prints which device is used, and the manifest records it under `exploratory_deep_models.runtime`.
+
+| Flag                         | Effect                                                         |
+|------------------------------|----------------------------------------------------------------|
+| `--deep-device auto`         | The default (`DEEP_DEVICE` in `config.py`). GPU if available, else CPU |
+| `--deep-device cuda`         | GPU only. If PyTorch cannot see a GPU, the deep models are skipped and the manifest says why |
+| `--deep-device cpu`          | CPU only, even when a GPU is present                           |
+
+On Windows, `pip install -e ".[deep]"` installs the CPU-only build of PyTorch. To use the GPU, install a CUDA build. Copy the exact command for your setup from [pytorch.org/get-started/locally](https://pytorch.org/get-started/locally/); it looks like this:
+
+```bash
+pip install torch --index-url https://download.pytorch.org/whl/cu128
+python -c "import torch; print(torch.cuda.is_available(), torch.version.cuda)"   # expect: True 12.8
+```
+
+GPU and CPU runs start from the same initial weights and process batches in the same order, but their scores differ in the last few decimal places. Report the results of one device and say which one it was.
 
 ## Scoring new recordings
 
@@ -137,6 +159,16 @@ To load a model that failed the deployment check, for inspection only, add `--al
   - With `--model LSTM`, `GRU` or `ST-GCN`, it plots a deep model's loss per epoch instead (needs a `--deep` run).
   - Logistic Regression, SVM-RBF and Random Forest have no loss curve, because they are not trained in rounds.
   - A held-out curve that reaches its lowest point and then rises while the training curve keeps falling is a sign of overfitting.
+
+**Exploratory deep models (`--deep`).** LSTM, GRU and ST-GCN read the normalised skeleton sequence directly instead of the 56 features. They use the same outer and inner folds and the same evaluation unit as the classical models, but keep a fixed 0.5 decision threshold and are never considered for deployment, so compare them on AUC-ROC. `run_manifest.json` records them under `exploratory_deep_models`:
+
+- Each model's `spec`: architecture, input shape, hyperparameter grid, optimiser, loss, epochs, batch size, seeding and threshold policy.
+- The same per-fold and pooled metrics, `oof_predictions` and `loss_history` as the classical models.
+- For each fold, every grid setting's inner-CV AUC, plus the seed and the fitted model's parameter count.
+- For each fold, the path and SHA-256 hash of its saved weights in `deep_models/`. To check a reported score, rebuild the model from the fold's `best_params` and `seed`, load the weights and score that fold's `heldout_pids`.
+- `runtime`: the device (`cpu` or `cuda`), and for a GPU run the GPU name and the CUDA and cuDNN versions. It also records the torch version, thread count and determinism settings. Deterministic algorithms are always enforced, so a rerun on the same hardware with the same packages gives the same scores. Other hardware can differ in the last floating-point digits.
+
+If `--deep` is given without PyTorch installed, the run still completes and the manifest records why the deep models were not run.
 
 All settings are in [`src/asd_gait/config.py`](src/asd_gait/config.py): hyperparameter grids, random seeds, thresholds and the evaluation unit.
 

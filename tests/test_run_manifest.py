@@ -78,6 +78,86 @@ def test_a_run_with_deep_models_records_them_under_models(tmp_path):
     assert deep["models"]["LSTM"]["loss_history"] == [[0.6, 0.5]]
 
 
+def test_deep_models_are_logged_with_their_spec_predictions_and_folds(tmp_path):
+    res = {**_clf_results()["SelectedByInnerCV"], "loss_history": [[0.6, 0.5]],
+           "spec": {"architecture": "1-layer GRU", "epochs": 30},
+           "oof": {"original": {"pid": ["A", "B"], "y": [1, 0], "score": [0.7, 0.2],
+                                "threshold": [0.5, 0.5]}}}
+    deep = _write(tmp_path, deep_results={n: res for n in ("LSTM", "GRU", "ST-GCN")})
+    deep = deep["exploratory_deep_models"]
+    assert deep["eligible_for_deployment"] is False
+    assert set(deep["models"]) == {"LSTM", "GRU", "ST-GCN"}
+    gru = deep["models"]["GRU"]
+    assert gru["spec"]["epochs"] == 30
+    assert gru["oof_predictions"]["score"] == [0.7, 0.2]
+    assert gru["folds"][0]["decision_threshold"] == 0.4
+
+
+def test_deep_requested_but_not_run_is_recorded_with_the_reason(tmp_path):
+    path = tmp_path / "m.json"
+    write_manifest(data_source="synthetic", stats_results=_stats_results(),
+                   clf_results=_clf_results(),
+                   final_model={"name": "XGBoost", "best_params": {}, "decision_threshold": 0.4},
+                   thresh={}, xgboost_status={}, deep_error="PyTorch is not installed",
+                   path=path)
+    deep = json.loads(path.read_text())["exploratory_deep_models"]
+    assert deep["run"] is False
+    assert "--deep" in deep["note"] and "PyTorch" in deep["note"]
+
+
+def test_the_manifest_records_the_code_version(tmp_path):
+    version = _write(tmp_path, deep_results=None)["code_version"]
+    assert set(version) >= {"git_commit", "dirty"}
+
+
+def test_code_version_reports_commit_and_uncommitted_changes(tmp_path):
+    import subprocess
+    from asd_gait.run_manifest import code_version
+
+    def git(*args):
+        subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
+    git("init", "-q")
+    git("config", "user.email", "t@example.com")
+    git("config", "user.name", "t")
+    (tmp_path / "a.py").write_text("x = 1\n")
+    git("add", "a.py")
+    git("commit", "-qm", "init")
+    clean = code_version(tmp_path)
+    assert len(clean["git_commit"]) == 40 and clean["dirty"] is False
+
+    (tmp_path / "a.py").write_text("x = 2\n")
+    (tmp_path / "untracked.txt").write_text("ignored")
+    dirty = code_version(tmp_path)
+    assert dirty["dirty"] is True and dirty["modified_files"] == ["a.py"]
+
+
+def test_code_version_outside_a_repository_says_so(tmp_path):
+    from asd_gait.run_manifest import code_version
+    version = code_version(tmp_path)
+    assert version["git_commit"] is None and "not recorded" in version["note"]
+
+
+def test_the_manifest_lists_every_input_file_with_its_role(tmp_path):
+    from asd_gait.run_manifest import _input_files_block
+    files = [{"role": "original", "participant_id": "A001", "group": "ASD", "variant_id": None,
+              "path": "/d/A001.csv", "sha256": "0" * 64, "n_frames": 90},
+             {"role": "augmented", "participant_id": "A001", "group": "ASD", "variant_id": 0,
+              "path": "/d/A001_v1.csv", "sha256": "1" * 64, "n_frames": 90}]
+    block = _input_files_block(files, "real: a + b")
+    assert block["recorded"] is True
+    assert block["n_by_role"] == {"original": 1, "augmented": 1}
+    assert block["files"] == files
+    assert set(block["roles"]) == {"original", "augmented"}
+
+
+def test_a_missing_file_listing_is_explained_not_omitted(tmp_path):
+    from asd_gait.run_manifest import _input_files_block
+    synthetic = _write(tmp_path, deep_results=None)["input_files"]
+    assert synthetic["recorded"] is False and "synthetic" in synthetic["note"]
+    old_cache = _input_files_block(None, "real: a + b")
+    assert old_cache["recorded"] is False and "--use-cache" in old_cache["note"]
+
+
 def test_the_manifest_records_how_the_threshold_was_chosen(tmp_path):
     manifest = _write(tmp_path, deep_results=None)
     model = manifest["section_3_6_6_classical_models"]["SelectedByInnerCV"]

@@ -1,0 +1,20 @@
+# Python bytecode and build metadata
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# environments and tool caches
+venv/
+.venv/
+.pytest_cache/
+
+# --deep: per-fold LSTM / GRU / ST-GCN weights (hashes are kept in run_manifest.json)
+deep_models/
+
+# old results kept locally for comparison only
+*.v3-backup.*
+
+# Office lock files
+~$*

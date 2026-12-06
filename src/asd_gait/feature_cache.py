@@ -17,10 +17,15 @@ Every cache records two things besides the arrays:
                    frame, instead of on raw left/right coordinates, where
                    the fixed gap between the two sides dominated.
 
+For real data the stats cache also holds the per-file listing of every
+recording the features came from (load_input_files()). Caches without it
+still load; the manifest then says the listing was not recorded.
+
 classical_models.py, stats_tests.py and deep_models.py each have a
 standalone __main__ self-test that loads these files.
 """
 from __future__ import annotations
+import json
 from pathlib import Path
 
 import numpy as np
@@ -64,11 +69,16 @@ def build_feature_caches(stats_records: list[dict], train_records: list[dict]):
 
 def save_caches(stats: tuple, train: tuple, data_source: str,
                 stats_path: str | Path = DEFAULT_STATS_CACHE,
-                train_path: str | Path = DEFAULT_TRAIN_CACHE) -> None:
+                train_path: str | Path = DEFAULT_TRAIN_CACHE,
+                input_files: list[dict] | None = None) -> None:
+    """input_files (real_data_loader.input_file_listing()) is stored as JSON
+    in the stats cache, so a later --use-cache run can still say which
+    files its features were extracted from."""
     X_s, S_s, y_s, pid_s = stats
     X_t, S_t, y_t, pid_t = train
     meta = {"data_source": np.array(data_source), "cache_version": np.array(CACHE_VERSION)}
-    np.savez(stats_path, X=X_s, S=S_s, y=y_s, pid=pid_s, **meta)
+    extra = {} if input_files is None else {"input_files": np.array(json.dumps(input_files))}
+    np.savez(stats_path, X=X_s, S=S_s, y=y_s, pid=pid_s, **meta, **extra)
     np.savez(train_path, X=X_t, S=S_t, y=y_t, pid=pid_t, **meta)
 
 
@@ -98,6 +108,14 @@ def load_train_cache(path: str | Path = DEFAULT_TRAIN_CACHE):
     """Returns (X, S, y, pid, data_source) for the augmented release."""
     d = _load(path)
     return d["X"], d["S"], d["y"], d["pid"], str(d["data_source"])
+
+
+def load_input_files(path: str | Path = DEFAULT_STATS_CACHE) -> list[dict] | None:
+    """The per-file listing stored by save_caches(), or None if the cache
+    has none (synthetic data, or a cache written before listings were
+    kept)."""
+    d = _load(path)
+    return json.loads(str(d["input_files"])) if "input_files" in d.files else None
 
 
 def caches_exist(stats_path: str | Path = DEFAULT_STATS_CACHE,

@@ -22,7 +22,10 @@ Other flags:
                 re-extracting features; refused if the cache came from a
                 different data source than --source.
   --deep        also run the exploratory LSTM / GRU / ST-GCN comparison
-                (needs PyTorch; slow).
+                (needs PyTorch; slow). Each outer fold's fitted weights are
+                saved to deep_models/<model>_fold<k>.pt.
+  --deep-device auto | cuda | cpu   where --deep trains (default
+                config.DEEP_DEVICE = auto: the GPU if PyTorch sees one).
 
 Every run writes run_manifest.json and deployment_model.joblib (+ .meta.json).
 """
@@ -32,9 +35,10 @@ import sys
 from pathlib import Path
 
 from asd_gait.config import (THRESHOLDS, EVALUATION_UNIT, THRESHOLD_BASIS, DECISION_THRESHOLD,
-                             THRESHOLD_SELECTION)
+                             THRESHOLD_SELECTION, DEEP_DEVICE)
 from asd_gait.feature_cache import (build_feature_caches, save_caches, load_stats_cache,
-                           load_train_cache, caches_exist)
+                           load_train_cache, caches_exist, load_input_files)
+from asd_gait.real_data_loader import input_file_listing
 from asd_gait.stats_tests import run_group_difference_tests, summarise
 from asd_gait.classical_models import (nested_cv_classical, fit_final_model, check_thresholds,
                               encode_labels, display_name, xgboost_status, MODEL_NAMES, SELECTED,
@@ -49,6 +53,10 @@ DEFAULT_REAL_ROOT = Path(__file__).resolve().parent / "data" / "real"
 DEFAULT_STATS_METADATA = DEFAULT_REAL_ROOT / "nonaug" / "metadata.csv"
 DEFAULT_TRAIN_METADATA = DEFAULT_REAL_ROOT / "aug" / "metadata.csv"
 
+# --deep: each outer fold's fitted LSTM / GRU / ST-GCN weights, relative to the
+# current folder (overwritten by the next --deep run, like run_manifest.json)
+DEEP_WEIGHTS_DIR = Path("deep_models")
+
 
 def parse_args(argv=None):
     p = argparse.ArgumentParser(description="Run the full ASD gait pipeline.")
@@ -60,6 +68,9 @@ def parse_args(argv=None):
     p.add_argument("--aug-root", help="real data, alternative: folder of <id>_<ASD|TD>_v<n>.csv")
     p.add_argument("--use-cache", action="store_true")
     p.add_argument("--deep", action="store_true")
+    p.add_argument("--deep-device", choices=("auto", "cuda", "cpu"), default=DEEP_DEVICE,
+                   help="where --deep trains: auto = GPU if PyTorch sees one, else CPU "
+                        f"(default from config.DEEP_DEVICE: {DEEP_DEVICE})")
     args = p.parse_args(argv)
     if args.source == "real":
         csv_mode = bool(args.stats_metadata and args.train_metadata)
@@ -106,16 +117,19 @@ def get_features(args):
             sys.exit(f"--source {args.source} was requested but the cache holds {src_s!r} data. "
                      f"Run without --use-cache to rebuild it.")
         print(f"Loaded cached features (data source: {src_s}).")
-        return (X_s, S_s, y_s, pid_s), (X_t, S_t, y_t, pid_t), src_s
+        return (X_s, S_s, y_s, pid_s), (X_t, S_t, y_t, pid_t), src_s, load_input_files()
 
     source = describe_source(args)
     stats_records, train_records = load_records(args)
     print(f"Running Step 3.6.1 feature extraction ({len(stats_records)} original + "
           f"{len(train_records)} augmented recordings)...")
+    # which file each recording came from, logged at the point of loading
+    # (None for synthetic data, which is generated in memory)
+    input_files = input_file_listing(stats_records, train_records)
     stats, train = build_feature_caches(stats_records, train_records)
-    save_caches(stats, train, data_source=source)
+    save_caches(stats, train, data_source=source, input_files=input_files)
     print("Wrote cache_stats.npz / cache_train.npz (reuse with --use-cache).")
-    return stats, train, source
+    return stats, train, source, input_files
 
 
 def print_banner(source: str) -> None:
@@ -194,7 +208,7 @@ def print_section_366(X_train, y_train_str, pid_train, X_orig, pid_orig):
 def main(argv=None):
     args = parse_args(argv)
     note = silence_svc_probability_warning()
-    stats, train, source = get_features(args)
+    stats, train, source, input_files = get_features(args)
     X_stats, S_stats, y_stats, pid_stats = stats
     X_train, S_train, y_train_str, pid_train = train
 
@@ -207,27 +221,51 @@ def main(argv=None):
     clf_results, final, thresh = print_section_366(X_train, y_train_str, pid_train,
                                                    X_stats, pid_stats)
 
-    deep_results = None
+    deep_results, deep_error = None, None
     if args.deep:
-        from asd_gait.deep_models import nested_cv_deep
-        y_train = encode_labels(y_train_str)
+        from asd_gait.deep_models import nested_cv_deep, resolve_device, _HAVE_TORCH
         print("\n" + RULE)
         print("EXPLORATORY COMPARISON ONLY - LSTM / GRU / ST-GCN (not eligible for deployment)")
         print(RULE)
-        deep_results = {}
-        for name in ("LSTM", "GRU", "ST-GCN"):
-            res = nested_cv_deep(name, S_train, y_train, pid_train, S_orig=S_stats, pid_orig=pid_stats)
-            deep_results[name] = res
-            p = res["pooled"][EVALUATION_UNIT]
-            print(f"\n{name}   n = {p['n_participants']} children")
-            for metric in ("sensitivity", "specificity", "auc_roc"):
-                print(f"  {metric:12s}: {_fmt(p[metric])}")
+        # the classical results are complete by now: if the deep models cannot
+        # run, record why in the manifest instead of crashing before it is written
+        device = None
+        if not _HAVE_TORCH:
+            deep_error = 'PyTorch is not installed (pip install -e ".[deep]")'
+        else:
+            try:
+                device = resolve_device(args.deep_device)
+            except RuntimeError as exc:  # --deep-device cuda, but no usable GPU
+                deep_error = str(exc)
+        if deep_error:
+            print(f"\nSkipped: {deep_error}")
+        if device is not None:
+            if device == "cuda":
+                import torch
+                print(f"\nTraining on the GPU: {torch.cuda.get_device_name(0)}")
+            else:
+                print("\nTraining on the CPU"
+                      + (" (no GPU visible to PyTorch)" if args.deep_device == "auto" else ""))
+            y_train = encode_labels(y_train_str)
+            deep_results = {}
+            for name in ("LSTM", "GRU", "ST-GCN"):
+                res = nested_cv_deep(name, S_train, y_train, pid_train,
+                                     S_orig=S_stats, pid_orig=pid_stats,
+                                     weights_dir=DEEP_WEIGHTS_DIR, device=device)
+                deep_results[name] = res
+                p = res["pooled"][EVALUATION_UNIT]
+                print(f"\n{name}   n = {p['n_participants']} children")
+                for metric in ("sensitivity", "specificity", "auc_roc"):
+                    print(f"  {metric:12s}: {_fmt(p[metric])}")
 
     write_manifest(data_source=source, stats_results=stats_results, clf_results=clf_results,
                    final_model=final, thresh=thresh, xgboost_status=xgboost_status(),
-                   augmentation=aug, deep_results=deep_results)
+                   augmentation=aug, deep_results=deep_results, deep_error=deep_error,
+                   input_files=input_files)
     model_meta = save_deployment_artifact(final, thresh, data_source=source)
     print("\nWrote run_manifest.json, deployment_model.joblib and deployment_model.meta.json.")
+    if deep_results:
+        print(f"Wrote the deep models' per-fold weights to {DEEP_WEIGHTS_DIR}/.")
     if not model_meta["deployable"]:
         print("WARNING: the threshold check FAILED ("
               + ", ".join(model_meta["rejected_because"])

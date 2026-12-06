@@ -4,11 +4,16 @@ Everything else in the project (feature_extraction.py, stats_tests.py,
 classical_models.py, deep_models.py, run_all.py) only ever consumes the
 two structures this module produces:
 
-    stats_records: list of 100 dicts - {"participant_id", "group", "sequence"}
+    stats_records: list of 100 dicts - {"participant_id", "group", "sequence",
+                    "source_file"}
                     (the unique, non-augmented set, for Step 3.6.5 only)
     train_records: list of 700 dicts - {"participant_id", "group",
-                    "variant_id", "sequence"}
+                    "variant_id", "sequence", "source_file"}
                     (the augmented release, for Steps 3.6.2-3.6.4/3.6.6)
+
+"source_file" is the absolute path the recording was read from;
+input_file_listing() turns both lists into the per-file record that
+run_manifest.json keeps.
 
 `sequence` must be a numpy array of shape (n_frames, 25, 3), with the
 joint axis in exactly the order of config.JOINT_NAMES (the standard
@@ -51,6 +56,7 @@ directory-scanning alternative you can adapt instead.
 """
 from __future__ import annotations
 import csv
+import hashlib
 import re
 from pathlib import Path
 
@@ -159,6 +165,7 @@ def load_stats_records(metadata_csv: str | Path) -> list[dict]:
             "participant_id": row["participant_id"],
             "group": normalise_group(row["group"]),
             "sequence": load_skeleton_sequence(row["_resolved_path"]),
+            "source_file": str(row["_resolved_path"]),
         })
     _validate_stats_records(records)
     return records
@@ -175,6 +182,7 @@ def load_train_records(metadata_csv: str | Path) -> list[dict]:
             "group": normalise_group(row["group"]),
             "variant_id": int(variant_raw) if str(variant_raw).strip() != "" else None,
             "sequence": load_skeleton_sequence(row["_resolved_path"]),
+            "source_file": str(row["_resolved_path"]),
         })
     _validate_train_records(records)
     return records
@@ -259,6 +267,7 @@ def build_dataset_from_folder_convention(nonaug_root: str | Path,
             "participant_id": m.group("pid"),
             "group": normalise_group(m.group("group")),
             "sequence": load_skeleton_sequence(path),
+            "source_file": str(path.resolve()),
         })
     _validate_stats_records(stats_records)
 
@@ -273,10 +282,44 @@ def build_dataset_from_folder_convention(nonaug_root: str | Path,
             "group": normalise_group(m.group("group")),
             "variant_id": int(m.group("variant")),
             "sequence": load_skeleton_sequence(path),
+            "source_file": str(path.resolve()),
         })
     _validate_train_records(train_records)
 
     return stats_records, train_records
+
+
+def _sha256(path: str | Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def input_file_listing(stats_records: list[dict], train_records: list[dict]) -> list[dict] | None:
+    """One entry per recording file that went into a run, in load order:
+    role ("original" or "augmented"), participant_id, group, variant_id
+    (None for originals), absolute path, SHA-256 of the file's bytes, and
+    the number of frames read from it.
+
+    The hash identifies the exact file content, so a later run can be
+    checked against this one even if files were moved or renamed.
+
+    Returns None when the records did not come from files (the synthetic
+    dataset is generated in memory)."""
+    roles = (("original", stats_records), ("augmented", train_records))
+    if not all("source_file" in r for _, recs in roles for r in recs):
+        return None
+    return [{
+        "role": role,
+        "participant_id": str(r["participant_id"]),
+        "group": r["group"],
+        "variant_id": r.get("variant_id"),
+        "path": r["source_file"],
+        "sha256": _sha256(r["source_file"]),
+        "n_frames": int(r["sequence"].shape[0]),
+    } for role, recs in roles for r in recs]
 
 
 def _write_fake_skeleton_csv(path: Path, n_frames: int, seed: int) -> None:

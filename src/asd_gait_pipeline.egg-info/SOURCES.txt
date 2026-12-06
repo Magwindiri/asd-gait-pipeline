@@ -11,6 +11,8 @@ src/asd_gait/diagnostics.py
 src/asd_gait/feature_cache.py
 src/asd_gait/feature_extraction.py
 src/asd_gait/metrics.py
+src/asd_gait/plot_loss.py
+src/asd_gait/plot_roc.py
 src/asd_gait/predict.py
 src/asd_gait/real_data_loader.py
 src/asd_gait/run_all.py
@@ -31,6 +33,8 @@ tests/test_feature_cache.py
 tests/test_feature_extraction.py
 tests/test_metrics.py
 tests/test_nested_cv_integration.py
+tests/test_plot_loss.py
+tests/test_plot_roc.py
 tests/test_predict.py
 tests/test_real_data_loader.py
 tests/test_run_all.py

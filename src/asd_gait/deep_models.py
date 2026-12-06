@@ -14,7 +14,25 @@ Training uses a fixed budget (config.DEEP_EPOCHS, no early stopping) and
 is seeded per fold. For every outer fold the per-epoch training loss and
 held-out loss of the refitted model are recorded in the result
 ("loss_history") so convergence can be plotted. The held-out loss is
-monitored only: it never influences training or model choice.
+monitored only: it never influences training or model choice. Each
+result also carries "spec" (deep_model_spec: architecture, input shape,
+grid, optimiser, loss, epochs, batch size, seeding, threshold policy), and
+each fold records every grid setting's inner-CV AUC, its seed and the
+fitted model's parameter count; run_manifest.py writes all of it under
+"exploratory_deep_models".
+
+Device: config.DEEP_DEVICE / asd-gait-run --deep-device. "auto" trains
+on an NVIDIA GPU when PyTorch can see one, otherwise on the CPU; "cuda"
+insists on the GPU. Initial weights and batch order are generated on the
+CPU on every device, so a GPU run differs from a CPU run only by
+floating-point rounding.
+
+Provenance: deterministic algorithms are enforced (strictly on the CPU;
+deterministic cuDNN/cuBLAS on the GPU), and the result carries "runtime"
+(deep_runtime: device, GPU name, torch/CUDA/cuDNN versions, thread count,
+determinism flags). With weights_dir set, each outer
+fold's fitted model is saved as <name>_fold<k>.pt, and its path and
+SHA-256 are kept in that fold's record.
 
 Requires PyTorch (`pip install torch`). If it is not installed, calling
 run_deep_model() raises an informative ImportError rather than failing
@@ -35,7 +53,7 @@ except ImportError:
 from sklearn.metrics import roc_auc_score
 
 from asd_gait.config import (DEEP_GRIDS, N_JOINTS, J, SEEDS, DEEP_EPOCHS, DEEP_BATCH_SIZE,
-                    EVALUATION_UNIT, EVALUATION_UNITS)
+                    DEEP_DEVICE, EVALUATION_UNIT, EVALUATION_UNITS)
 from asd_gait.cv_splits import outer_splits, checked_inner_splits
 from asd_gait.metrics import (summarise_folds, pooled_metrics_with_ci, score_held_out,
                      record_fold, empty_oof)
@@ -148,24 +166,125 @@ def _seed_everything(seed: int) -> None:
     np.random.seed(seed)
 
 
+DEVICES = ("auto", "cuda", "cpu")
+
+
+def resolve_device(preference: str = DEEP_DEVICE) -> str:
+    """"auto" -> "cuda" if PyTorch can see an NVIDIA GPU, else "cpu".
+    "cuda" without a usable GPU is an error rather than a silent fall back
+    to the CPU, so a run that was meant for the GPU never quietly isn't."""
+    if preference not in DEVICES:
+        raise ValueError(f"deep device must be one of {DEVICES}, got {preference!r}")
+    if preference == "auto":
+        return "cuda" if torch.cuda.is_available() else "cpu"
+    if preference == "cuda" and not torch.cuda.is_available():
+        raise RuntimeError(
+            "A GPU was requested but PyTorch cannot see one (torch "
+            f"{torch.__version__}, CUDA build: {torch.version.cuda}). If it says "
+            "CUDA build: None, the CPU-only wheel is installed - reinstall PyTorch "
+            "from https://pytorch.org/get-started/locally/ with a CUDA index URL. "
+            "Otherwise check the NVIDIA driver (nvidia-smi).")
+    return preference
+
+
+def enable_determinism(device: str) -> None:
+    """Makes reruns on the same device and software reproducible.
+
+    CPU: PyTorch raises an error instead of using a non-deterministic
+    kernel, so reruns are bit-identical.
+    GPU: cuDNN is pinned to deterministic kernels with autotuning off, and
+    cuBLAS gets the fixed workspace it needs to be deterministic. PyTorch
+    warns (rather than stops) if an op has no deterministic GPU version.
+    Different hardware, drivers or library builds can still differ in the
+    last floating-point digits."""
+    import os
+    if device == "cuda":
+        # must be set before the first cuBLAS call to take effect
+        os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
+        torch.backends.cudnn.deterministic = True
+        torch.backends.cudnn.benchmark = False
+        torch.use_deterministic_algorithms(True, warn_only=True)
+    else:
+        torch.use_deterministic_algorithms(True)
+
+
+def deep_runtime(device: str = "cpu") -> dict:
+    """The runtime facts that decide whether a deep result can be
+    reproduced bit-for-bit, for the manifest."""
+    import os
+    import platform
+    out = {
+        "device": device,
+        "cuda_available": bool(torch.cuda.is_available()),
+        "torch_version": torch.__version__,
+        "torch_cuda_build": torch.version.cuda,
+        "torch_num_threads": int(torch.get_num_threads()),
+        "deterministic_algorithms": bool(torch.are_deterministic_algorithms_enabled()),
+        "deterministic_warn_only": bool(torch.is_deterministic_algorithms_warn_only_enabled()),
+        "processor": platform.processor() or platform.machine(),
+    }
+    if device == "cuda":
+        out.update({
+            "gpu_name": torch.cuda.get_device_name(0),
+            "cudnn_version": torch.backends.cudnn.version(),
+            "cudnn_deterministic": bool(torch.backends.cudnn.deterministic),
+            "cudnn_benchmark": bool(torch.backends.cudnn.benchmark),
+            "cublas_workspace_config": os.environ.get("CUBLAS_WORKSPACE_CONFIG"),
+            "note": "seeded per fold on the GPU with deterministic cuDNN/cuBLAS: reruns on "
+                    "the same GPU, driver and package versions should give the same scores. "
+                    "Scores differ from a CPU run in the last few decimal places.",
+        })
+    else:
+        out["note"] = ("seeded per fold on the CPU with deterministic algorithms: reruns on "
+                       "the same machine and package versions give identical scores; other "
+                       "hardware may differ in the last floating-point digits.")
+    return out
+
+
+def save_fold_weights(model, weights_dir, name: str, fold_i: int) -> dict:
+    """Saves one outer fold's fitted model weights (state_dict) and returns
+    their path and SHA-256 for that fold's record. The model is rebuilt
+    with _build_model(name, best_params, seed) and the weights loaded
+    with model.load_state_dict(torch.load(path)). Weights are always saved
+    as CPU tensors, so a GPU run's files load on a machine without a GPU."""
+    import hashlib
+    from pathlib import Path
+    weights_dir = Path(weights_dir)
+    weights_dir.mkdir(parents=True, exist_ok=True)
+    path = weights_dir / f"{name}_fold{fold_i}.pt"
+    torch.save({k: v.detach().cpu() for k, v in model.state_dict().items()}, path)
+    return {"weights_path": path.as_posix(),
+            "weights_sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+
+
 def _train_one(model, X_tr, y_tr, lr: float, epochs: int = DEEP_EPOCHS,
                batch_size: int = DEEP_BATCH_SIZE, seed: int = SEEDS["torch"],
-               X_monitor=None, y_monitor=None) -> dict:
-    """Trains in place for a fixed number of epochs. Returns the per-epoch
-    mean training loss and, if a monitor set is given, the loss on it
-    (monitoring only - it does not affect training)."""
+               X_monitor=None, y_monitor=None, device: str = "cpu") -> dict:
+    """Trains in place for a fixed number of epochs on `device` (the model
+    must already be there). Returns the per-epoch mean training loss and,
+    if a monitor set is given, the loss on it (monitoring only - it does
+    not affect training)."""
     _seed_everything(seed)
     opt = torch.optim.Adam(model.parameters(), lr=lr)
     loss_fn = nn.BCEWithLogitsLoss()
+    # the whole training set fits in GPU memory (~700 x 100 x 75 floats), so
+    # it is moved once; the shuffling generator stays on the CPU, which keeps
+    # the batch order identical on every device
+    X_t = torch.tensor(X_tr, dtype=torch.float32, device=device)
+    y_t = torch.tensor(y_tr, dtype=torch.float32, device=device)
     gen = torch.Generator().manual_seed(seed)
-    ds = TensorDataset(torch.tensor(X_tr, dtype=torch.float32),
-                       torch.tensor(y_tr, dtype=torch.float32))
-    dl = DataLoader(ds, batch_size=batch_size, shuffle=True, generator=gen)
+    dl = DataLoader(TensorDataset(torch.arange(len(y_t))), batch_size=batch_size,
+                    shuffle=True, generator=gen)
+    if X_monitor is not None:
+        X_m = torch.tensor(X_monitor, dtype=torch.float32, device=device)
+        y_m = torch.tensor(y_monitor, dtype=torch.float32, device=device)
     history = {"train_loss": [], "heldout_loss": []}
     for _ in range(epochs):
         model.train()
         total, n = 0.0, 0
-        for xb, yb in dl:
+        for (idx,) in dl:
+            idx = idx.to(device)
+            xb, yb = X_t[idx], y_t[idx]
             opt.zero_grad()
             loss = loss_fn(model(xb), yb)
             loss.backward()
@@ -176,27 +295,29 @@ def _train_one(model, X_tr, y_tr, lr: float, epochs: int = DEEP_EPOCHS,
         if X_monitor is not None:
             model.eval()
             with torch.no_grad():
-                logits = model(torch.tensor(X_monitor, dtype=torch.float32))
-                history["heldout_loss"].append(float(loss_fn(
-                    logits, torch.tensor(y_monitor, dtype=torch.float32))))
+                history["heldout_loss"].append(float(loss_fn(model(X_m), y_m)))
     return history
 
 
-def _predict_proba(model, X):
+def _predict_proba(model, X, device: str = "cpu"):
     model.eval()
     with torch.no_grad():
-        logits = model(torch.tensor(X, dtype=torch.float32))
-        return torch.sigmoid(logits).numpy()
+        logits = model(torch.tensor(X, dtype=torch.float32, device=device))
+        return torch.sigmoid(logits).cpu().numpy()
 
 
-def _build_model(name: str, params: dict, seed: int):
+def _build_model(name: str, params: dict, seed: int, device: str = "cpu"):
     _seed_everything(seed)  # identical initial weights for a given fold
+    # weights are initialised on the CPU and then moved, so a fold starts
+    # from the same weights on every device
     if name in ("LSTM", "GRU"):
-        return SequenceClassifier(name, input_size=N_JOINTS * 3,
-                                  hidden_size=params["hidden_size"])
-    if name == "ST-GCN":
-        return STGCN(hidden_channels=params["hidden_channels"])
-    raise ValueError(name)
+        model = SequenceClassifier(name, input_size=N_JOINTS * 3,
+                                   hidden_size=params["hidden_size"])
+    elif name == "ST-GCN":
+        model = STGCN(hidden_channels=params["hidden_channels"])
+    else:
+        raise ValueError(name)
+    return model.to(device)
 
 
 def _model_input(name: str, S: np.ndarray) -> np.ndarray:
@@ -204,16 +325,61 @@ def _model_input(name: str, S: np.ndarray) -> np.ndarray:
     return S.reshape(S.shape[0], S.shape[1], -1) if name in ("LSTM", "GRU") else S
 
 
+_ARCHITECTURES = {
+    "LSTM": "1-layer LSTM over the 100 frames (75 inputs per frame = 25 joints x 3); "
+            "last hidden state -> linear -> 1 logit",
+    "GRU": "1-layer GRU over the 100 frames (75 inputs per frame = 25 joints x 3); "
+           "last hidden state -> linear -> 1 logit",
+    "ST-GCN": "2 blocks of [spatial graph conv on the fixed Kinect v2 skeleton adjacency "
+              "(self-loops + 24 bones, symmetric-normalised) + temporal conv (kernel 9) + "
+              "ReLU]; global average pool over frames and joints -> linear -> 1 logit",
+}
+
+
+def deep_model_spec(name: str, epochs: int = DEEP_EPOCHS) -> dict:
+    """How a deep model was built, trained and evaluated, for the manifest:
+    enough to reproduce the run without reading this module."""
+    return {
+        "family": "sequence" if name in ("LSTM", "GRU") else "graph",
+        "architecture": _ARCHITECTURES[name],
+        "input": "normalised skeletal sequence (100 frames, 25 joints, 3 coordinates); "
+                 "the Step 3.6.1 feature vector is not used",
+        "input_shape": [100, N_JOINTS * 3] if name in ("LSTM", "GRU") else [100, N_JOINTS, 3],
+        "hyperparameter_grid": DEEP_GRIDS[name],
+        "tuning": "manual grid search, mean AUC-ROC over the 4 participant-grouped inner folds",
+        "optimizer": "Adam",
+        "loss": "BCEWithLogitsLoss",
+        "epochs": epochs,
+        "batch_size": DEEP_BATCH_SIZE,
+        "early_stopping": False,
+        "seed": f"SEEDS['torch'] + outer fold index (base {SEEDS['torch']})",
+        "decision_threshold": {"policy": "fixed", "value": float(DEEP_DECISION_THRESHOLD)},
+        "heldout_loss": "held-out children's augmented recordings; monitoring only",
+        "eligible_for_deployment": False,
+    }
+
+
+def _n_parameters(model) -> int:
+    return int(sum(p.numel() for p in model.parameters()))
+
+
 def nested_cv_deep(name: str, S: np.ndarray, y: np.ndarray, groups: np.ndarray,
                    S_orig: np.ndarray | None = None, pid_orig: np.ndarray | None = None,
-                   epochs: int = DEEP_EPOCHS, evaluation_unit: str = EVALUATION_UNIT) -> dict:
+                   epochs: int = DEEP_EPOCHS, evaluation_unit: str = EVALUATION_UNIT,
+                   weights_dir=None, device: str = DEEP_DEVICE) -> dict:
     """Same outer k=5 / inner k=4 participant-grouped protocol as
     classical_models.nested_cv_classical(). The grid is searched manually
     (GridSearchCV does not take PyTorch modules), averaging AUC-ROC over all
     four inner folds. S_orig/pid_orig: the original recordings' sequences,
-    used only to score held-out children."""
+    used only to score held-out children.
+
+    weights_dir: if given, each outer fold's fitted model is saved there as
+    <name>_fold<k>.pt, and its path and SHA-256 go into that fold's record.
+    device: "auto" (GPU if available), "cuda" or "cpu" - see resolve_device."""
     _require_torch()
     import itertools
+    device = resolve_device(device)
+    enable_determinism(device)
     if evaluation_unit == "original" and S_orig is None:
         raise ValueError("evaluation_unit='original' needs S_orig/pid_orig.")
     grid = DEEP_GRIDS[name]
@@ -221,7 +387,8 @@ def nested_cv_deep(name: str, S: np.ndarray, y: np.ndarray, groups: np.ndarray,
 
     X_all = _model_input(name, S)
     X_orig = _model_input(name, S_orig) if S_orig is not None else None
-    res = {"folds": [], "oof": empty_oof(X_orig is not None), "loss_history": []}
+    res = {"folds": [], "oof": empty_oof(X_orig is not None), "loss_history": [],
+           "spec": deep_model_spec(name, epochs), "runtime": deep_runtime(device)}
 
     for fold_i, train_idx, test_idx in outer_splits(X_all, y, groups):
         seed = SEEDS["torch"] + fold_i
@@ -232,26 +399,37 @@ def nested_cv_deep(name: str, S: np.ndarray, y: np.ndarray, groups: np.ndarray,
         for ci, params in enumerate(param_combos):
             aucs = []
             for it, iv in inner:
-                model = _build_model(name, params, seed)
-                _train_one(model, X_tr[it], y_tr[it], lr=params["lr"], epochs=epochs, seed=seed)
-                aucs.append(roc_auc_score(y_tr[iv], _predict_proba(model, X_tr[iv])))
+                model = _build_model(name, params, seed, device)
+                _train_one(model, X_tr[it], y_tr[it], lr=params["lr"], epochs=epochs, seed=seed,
+                           device=device)
+                aucs.append(roc_auc_score(y_tr[iv], _predict_proba(model, X_tr[iv], device)))
             mean_auc[ci] = float(np.mean(aucs))
         best_ci = max(mean_auc, key=mean_auc.get)
         best_params = param_combos[best_ci]
 
-        final_model = _build_model(name, best_params, seed)
+        final_model = _build_model(name, best_params, seed, device)
         history = _train_one(final_model, X_tr, y_tr, lr=best_params["lr"], epochs=epochs,
-                             seed=seed, X_monitor=X_all[test_idx], y_monitor=y[test_idx])
+                             seed=seed, X_monitor=X_all[test_idx], y_monitor=y[test_idx],
+                             device=device)
         res["loss_history"].append(history)
-        scored = score_held_out(lambda Z: _predict_proba(final_model, Z),
+        scored = score_held_out(lambda Z: _predict_proba(final_model, Z, device),
                                 X_all, groups, test_idx, y, X_orig, pid_orig)
         # these models are an exploratory comparison and are not eligible for
         # deployment, so they keep the fixed cut-off rather than tuning one per
         # fold the way classical_models.py does. The manifest records which
         # threshold each fold used, so the two families stay comparable on AUC
         # and distinguishable on the threshold-dependent metrics.
-        record_fold(res, {"best_params": best_params, "inner_cv_auc": mean_auc[best_ci]},
-                    scored, evaluation_unit, DEEP_DECISION_THRESHOLD)
+        fold_record = {"best_params": best_params, "inner_cv_auc": mean_auc[best_ci],
+                       "inner_cv_auc_by_params": [
+                           {"params": p, "mean_auc": mean_auc[ci]}
+                           for ci, p in enumerate(param_combos)],
+                       "seed": seed, "epochs": epochs,
+                       "n_parameters": _n_parameters(final_model),
+                       "n_train_recordings": int(len(train_idx)),
+                       "n_heldout_children": int(len(np.unique(groups[test_idx])))}
+        if weights_dir is not None:
+            fold_record.update(save_fold_weights(final_model, weights_dir, name, fold_i))
+        record_fold(res, fold_record, scored, evaluation_unit, DEEP_DECISION_THRESHOLD)
 
     res["summary"] = summarise_folds(res["folds"])
     res["pooled"] = {}

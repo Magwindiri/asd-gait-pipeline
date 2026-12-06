@@ -258,10 +258,15 @@ def record_fold(res: dict, fold_record: dict, scored: dict, evaluation_unit: str
     fixed DEEP_DECISION_THRESHOLD for deep_models.py. It is stored on the fold record
     and against every pooled prediction, so the pooled metrics can apply
     each fold's own cut-off and the manifest shows which ones were
-    used."""
+    used.
+
+    It also stores the fold's held-out participant IDs ("heldout_pids"),
+    so the manifest shows which children each fold scored without having
+    to rerun the splitter."""
     threshold = float(threshold)
     ids, y_true, score = scored[evaluation_unit]
     fold_record["decision_threshold"] = threshold
+    fold_record["heldout_pids"] = [str(p) for p in scored["variant_mean"][0]]
     fold_record.update(fold_metrics(y_true, labels_from_scores(score, threshold), score))
     res["folds"].append(fold_record)
     for unit, (u_ids, u_y, u_score) in scored.items():
