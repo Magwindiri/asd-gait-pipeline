@@ -53,13 +53,25 @@ Both should finish without errors. The synthetic run overwrites the output files
 
 ### Step 5: Convert the dataset (once)
 
-Unzip `Dataset.zip` if needed, then point `--dataset-root` at the folder that contains `Typical/` and `Autism/`:
+The raw dataset is `Dataset.zip` in the project root (`asd-gait-pipeline/Dataset.zip`, about 930 MB). It unzips to a `Dataset/` folder:
 
-```bash
-python -m asd_gait.convert_xlsx_dataset --dataset-root "D:/path/to/Dataset"
+```
+Dataset/
+  Typical/<id>/...            TD children's .xlsx recordings
+  Autism/...                  ASD children's .xlsx recordings
+  Final dataset.xlsx
 ```
 
-This writes the CSVs to `src/asd_gait/data/real/`:
+The converted CSVs are already in the repository under `src/asd_gait/data/real/`, so you can skip this step and go to Step 6. Run it only to rebuild the CSVs from the raw data:
+
+```bash
+unzip -q Dataset.zip                                              # creates ./Dataset
+python -m asd_gait.convert_xlsx_dataset --dataset-root Dataset
+```
+
+If the dataset is stored somewhere else, point `--dataset-root` at the folder that contains `Typical/` and `Autism/`, for example `--dataset-root "D:/path/to/Dataset"`.
+
+The conversion writes the CSVs to `src/asd_gait/data/real/`:
 
 ```
 nonaug/<pid>.csv, nonaug/metadata.csv     100 original recordings

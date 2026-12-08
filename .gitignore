@@ -13,6 +13,9 @@ venv/
 # --deep: per-fold LSTM / GRU / ST-GCN weights (hashes are kept in run_manifest.json)
 deep_models/
 
+# the unzipped raw dataset (Dataset.zip itself is tracked)
+/Dataset/
+
 # old results kept locally for comparison only
 *.v3-backup.*
 
