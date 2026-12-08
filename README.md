@@ -9,39 +9,51 @@ The pipeline produces two separate results. They are never combined into a singl
 
 > **Screening only.** A positive prediction is a prompt for clinical assessment, not a diagnosis. Never use a model trained on synthetic data on real children.
 
-## Installation
+## Running the project step by step
+
+Run every command from the project root in Git Bash (Windows) or a terminal (macOS/Linux). The cache files and outputs are written to the current folder.
+
+### Step 1: Create the virtual environment
 
 You need Python 3.10 or newer.
 
 ```bash
+cd /c/projects/asd-gait-pipeline
 python -m venv venv
-source venv/Scripts/activate      # Windows (Git Bash); on macOS/Linux: source venv/bin/activate
-pip install -e ".[boost,excel,dev]"
 ```
 
-Optional extras:
+### Step 2: Activate it
 
-| Extra   | Installs           | Needed for                                                    |
-|---------|--------------------|---------------------------------------------------------------|
-| `boost` | xgboost            | The XGBoost model. Required for a full run.                   |
-| `excel` | pandas, openpyxl   | Converting the `.xlsx` dataset                                |
-| `plot`  | matplotlib         | Plotting training curves (`python -m asd_gait.plot_loss`)     |
-| `dev`   | pytest             | Running the tests                                             |
-| `fast`  | fastdtw            | 10–50x faster calculation of the left/right symmetry features |
-| `deep`  | torch              | The exploratory LSTM, GRU and ST-GCN models (`--deep`). For GPU training, see [Training the deep models on a GPU](#training-the-deep-models-on-a-gpu) |
-## Quick start
-
-### With synthetic data
-
-No dataset is needed. This run is useful for checking that the installation works:
+Do this in every new terminal before running anything else:
 
 ```bash
-asd-gait-run --source synthetic
+source venv/Scripts/activate      # Windows (Git Bash)
+source venv/bin/activate          # macOS/Linux
 ```
 
-### With the real dataset
+If you skip this, `asd-gait-run` is not found and `python -m asd_gait...` fails with `No module named 'asd_gait'`.
 
-**1. Convert the `.xlsx` recordings to CSV.** Run this once. Point `--dataset-root` at the folder that contains `Typical/` and `Autism/`:
+### Step 3: Install the package
+
+```bash
+pip install -e ".[boost,excel,dev,plot,fast]"     # classical models, dataset conversion, tests, plots
+pip install -e ".[deep]"                          # optional: LSTM, GRU and ST-GCN (--deep)
+```
+
+The extras are listed in [Optional extras](#optional-extras).
+
+### Step 4: Check the installation
+
+```bash
+pytest                                # full test suite, about 4 minutes
+asd-gait-run --source synthetic       # whole pipeline on synthetic data; no dataset needed
+```
+
+Both should finish without errors. The synthetic run overwrites the output files; Step 7 replaces them with real results.
+
+### Step 5: Convert the dataset (once)
+
+Unzip `Dataset.zip` if needed, then point `--dataset-root` at the folder that contains `Typical/` and `Autism/`:
 
 ```bash
 python -m asd_gait.convert_xlsx_dataset --dataset-root "D:/path/to/Dataset"
@@ -54,13 +66,84 @@ nonaug/<pid>.csv, nonaug/metadata.csv     100 original recordings
 aug/<pid>_v<k>.csv, aug/metadata.csv      700 augmented recordings (7 per child)
 ```
 
-**2. Run the pipeline:**
+### Step 6: Commit your code
+
+The manifest records the git commit that produced each run. Commit first so a run you report has `"dirty": false`:
 
 ```bash
-asd-gait-run --source real
+git status
+git add <changed source files> && git commit
 ```
 
-If no paths are given, it reads the converted data from step 1. To use data stored somewhere else, pass the paths explicitly:
+### Step 7: Run the pipeline on the real data
+
+Choose one:
+
+```bash
+asd-gait-run --source real                      # statistics + classical models
+asd-gait-run --source real --deep               # also the exploratory LSTM, GRU and ST-GCN
+asd-gait-run --source real --use-cache --deep   # reuse the extracted features from an earlier run
+```
+
+- The first real run extracts features and writes `cache_stats.npz` and `cache_train.npz`. Later runs can reuse them with `--use-cache`.
+- To force a fresh feature extraction, delete the caches first: `rm -f cache_stats.npz cache_train.npz`.
+- `--deep` on the CPU adds about two hours on this project's machine: LSTM about 6 minutes, GRU about 40 minutes and ST-GCN about 65 minutes. Progress lines with an estimated finish time are printed for each fold.
+- To stop a run, press `Ctrl+C`. Nothing is written to `run_manifest.json` until the run finishes.
+
+### Step 8: Check and save the results
+
+```bash
+python -c "import json; m=json.load(open('run_manifest.json')); print(m['command']); print(m['code_version']['dirty']); print(m['exploratory_deep_models']['run'])"
+```
+
+This prints the command that was run, whether the code had uncommitted changes, and whether the deep models ran.
+
+**Every run overwrites `run_manifest.json`, `deployment_model.*` and, with `--deep`, `deep_models/`.** A run without `--deep` replaces earlier deep results with "not run". Copy a run you want to keep before starting the next one:
+
+```bash
+mkdir -p runs
+cp run_manifest.json "runs/run_manifest_$(date +%Y%m%d_%H%M%S).json"
+```
+
+### Step 9: Plot the results
+
+```bash
+python -m asd_gait.plot_roc                   # ROC curves for every model -> roc_curves.png
+python -m asd_gait.plot_loss                  # XGBoost loss per boosting round -> loss_XGBoost.png
+python -m asd_gait.plot_loss --model LSTM     # a deep model's loss per epoch (needs a --deep run)
+```
+
+### Step 10: Commit the outputs
+
+```bash
+git add run_manifest.json deployment_model.joblib deployment_model.meta.json cache_stats.npz cache_train.npz
+git commit -m "Run outputs: --source real --deep"
+```
+
+### Step 11: Score new recordings (optional)
+
+```bash
+asd-gait-predict recording1.csv recording2.csv
+```
+
+This works only if the model passed the deployment check. See [Scoring new recordings](#scoring-new-recordings).
+
+## Installation reference
+
+### Optional extras
+
+| Extra   | Installs           | Needed for                                                    |
+|---------|--------------------|---------------------------------------------------------------|
+| `boost` | xgboost            | The XGBoost model. Required for a full run.                   |
+| `excel` | pandas, openpyxl   | Converting the `.xlsx` dataset                                |
+| `plot`  | matplotlib         | Plotting training curves (`python -m asd_gait.plot_loss`)     |
+| `dev`   | pytest             | Running the tests                                             |
+| `fast`  | fastdtw            | 10–50x faster calculation of the left/right symmetry features |
+| `deep`  | torch              | The exploratory LSTM, GRU and ST-GCN models (`--deep`). For GPU training, see [Training the deep models on a GPU](#training-the-deep-models-on-a-gpu) |
+
+### Data in another location
+
+If no paths are given, `asd-gait-run --source real` reads the converted data from Step 5. To use data stored somewhere else, pass the paths explicitly:
 
 ```bash
 asd-gait-run --source real --stats-metadata path/nonaug/metadata.csv \
@@ -68,14 +151,14 @@ asd-gait-run --source real --stats-metadata path/nonaug/metadata.csv \
 asd-gait-run --source real --nonaug-root path/nonaug --aug-root path/aug
 ```
 
-Other options:
+### `asd-gait-run` options
 
-| Flag          | Effect                                                                                                                      |
-|---------------|-----------------------------------------------------------------------------------------------------------------------------|
-| `--use-cache` | Reuses `cache_stats.npz` and `cache_train.npz` instead of extracting the features again. Refused if the cache came from a different data source. |
-| `--deep`      | Also runs the exploratory deep models. Needs the `deep` extra and is slow.                                                  |
-
-Run commands from the project root. The cache files and outputs are written to the current folder.
+| Flag            | Effect                                                                                                                      |
+|-----------------|-----------------------------------------------------------------------------------------------------------------------------|
+| `--source`      | `real` or `synthetic`. Required.                                                                                            |
+| `--use-cache`   | Reuses `cache_stats.npz` and `cache_train.npz` instead of extracting the features again. Refused if the cache came from a different data source. |
+| `--deep`        | Also runs the exploratory deep models. Needs the `deep` extra and is slow.                                                  |
+| `--deep-device` | `cpu` (default), `cuda` or `auto`. See [Training the deep models on a GPU](#training-the-deep-models-on-a-gpu).              |
 
 ## Outputs
 
