@@ -62,6 +62,13 @@ Dataset/
   Final dataset.xlsx
 ```
 
+`Dataset.zip` is stored with [Git LFS](https://git-lfs.com/). In a fresh clone without Git LFS it is only a small pointer file, so download the real file first:
+
+```bash
+git lfs install
+git lfs pull --include="Dataset.zip"
+```
+
 The converted CSVs are already in the repository under `src/asd_gait/data/real/`, so you can skip this step and go to Step 6. Run it only to rebuild the CSVs from the raw data:
 
 ```bash
