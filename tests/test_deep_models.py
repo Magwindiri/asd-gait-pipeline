@@ -94,6 +94,26 @@ def test_every_deep_model_has_a_spec():
     assert deep_model_spec("ST-GCN")["input_shape"] == [100, 25, 3]
 
 
+def test_progress_lines_are_printed_only_when_asked(capsys):
+    S, y, pid, S_o, pid_o = _data()
+    nested_cv_deep("GRU", S, y, pid, S_orig=S_o, pid_orig=pid_o, epochs=1, device="cpu")
+    assert capsys.readouterr().out == ""
+
+    nested_cv_deep("GRU", S, y, pid, S_orig=S_o, pid_orig=pid_o, epochs=1, device="cpu",
+                   verbose=True)
+    lines = capsys.readouterr().out.splitlines()
+    assert "5 outer folds" in lines[0] and "on cpu" in lines[0]
+    assert sum(" grid " in line for line in lines) == 5 * 2      # 5 folds x 2 grid settings
+    done = [line for line in lines if " done: " in line]
+    assert len(done) == 5 and "left]" in done[0] and "left" not in done[-1]
+    assert "GRU finished in" in lines[-1]
+
+
+def test_clock_format():
+    from asd_gait.deep_models import _clock
+    assert _clock(5) == "0:05" and _clock(125) == "2:05" and _clock(3725) == "1:02:05"
+
+
 def test_device_resolution():
     assert resolve_device("cpu") == "cpu"
     assert resolve_device("auto") == ("cuda" if torch.cuda.is_available() else "cpu")

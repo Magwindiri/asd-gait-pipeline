@@ -167,12 +167,14 @@ ALLOW_XGBOOST_FALLBACK = False
 # Exploratory deep models: fixed training budget (no early stopping).
 DEEP_EPOCHS = 25
 DEEP_BATCH_SIZE = 16
-# Where the deep models train: "auto" (an NVIDIA GPU if PyTorch can see one,
-# else the CPU), "cuda" (GPU, error if there is none) or "cpu".
-# Overridden per run by asd-gait-run --deep-device. GPU and CPU runs agree
-# to a few decimal places but are not bit-identical; the manifest records
-# which device was used.
-DEEP_DEVICE = "auto"
+# Where the deep models train: "cpu", "cuda" (NVIDIA GPU; without one the
+# deep models are skipped and the manifest says why) or "auto" (GPU if
+# PyTorch can see one, else the CPU). Overridden per run by asd-gait-run
+# --deep-device. The CPU is the default: it is deterministic (reruns give
+# identical scores) and this project's machine has no NVIDIA GPU. GPU and
+# CPU runs agree to a few decimal places but are not bit-identical; the
+# manifest records which device was used.
+DEEP_DEVICE = "cpu"
 
 # Step 3.6.5 statistics
 FDR_Q = 0.05

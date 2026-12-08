@@ -39,6 +39,20 @@ def test_synthetic_source():
     assert describe_source(parse_args(["--source", "synthetic"])) == "synthetic"
 
 
+def test_a_cached_run_reports_where_its_features_came_from(tmp_path, monkeypatch):
+    from asd_gait.data_simulation import build_dataset
+    from asd_gait.feature_cache import build_feature_caches, save_caches, feature_provenance
+    from asd_gait.run_all import get_features
+    monkeypatch.chdir(tmp_path)
+    stats, train = build_feature_caches(*build_dataset(n_per_group=1, n_variants=1))
+    info = save_caches(stats, train, data_source="synthetic")
+    *_, features = get_features(parse_args(["--source", "synthetic", "--use-cache"]))
+    assert features["from_cache"] is True
+    assert features["built_by_code_version"] == info["code_version"]
+    # the hashes identify the very arrays that were written to the cache
+    assert features["sets"] == feature_provenance(stats, train, False, info)["sets"]
+
+
 def test_cache_from_the_other_data_source_is_refused(tmp_path, monkeypatch):
     from asd_gait.data_simulation import build_dataset
     from asd_gait.feature_cache import build_feature_caches, save_caches

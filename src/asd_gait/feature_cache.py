@@ -21,10 +21,17 @@ For real data the stats cache also holds the per-file listing of every
 recording the features came from (load_input_files()). Caches without it
 still load; the manifest then says the listing was not recorded.
 
+Both caches also hold build_info (load_build_info()): when they were built
+and the git commit of the code that built them. feature_provenance() turns
+that, plus SHA-256 hashes of the arrays themselves, into the manifest's
+"features" block, linking the raw files to the exact sequences and
+features the models used.
+
 classical_models.py, stats_tests.py and deep_models.py each have a
 standalone __main__ self-test that loads these files.
 """
 from __future__ import annotations
+import hashlib
 import json
 from pathlib import Path
 
@@ -67,19 +74,35 @@ def build_feature_caches(stats_records: list[dict], train_records: list[dict]):
     return run(stats_records), run(train_records)
 
 
+def build_info() -> dict:
+    """When, and by which code, a cache is being built: the git commit
+    (and whether the working tree was dirty) of the feature extraction that
+    produced the arrays. A later --use-cache run reports this, because the
+    code it runs with may not be the code that made its features."""
+    from datetime import datetime, timezone
+    from asd_gait.run_manifest import code_version
+    return {"built_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "cache_version": CACHE_VERSION,
+            "code_version": code_version()}
+
+
 def save_caches(stats: tuple, train: tuple, data_source: str,
                 stats_path: str | Path = DEFAULT_STATS_CACHE,
                 train_path: str | Path = DEFAULT_TRAIN_CACHE,
-                input_files: list[dict] | None = None) -> None:
+                input_files: list[dict] | None = None) -> dict:
     """input_files (real_data_loader.input_file_listing()) is stored as JSON
     in the stats cache, so a later --use-cache run can still say which
-    files its features were extracted from."""
+    files its features were extracted from. Both caches also store
+    build_info() as JSON; it is returned so a fresh run can report it."""
     X_s, S_s, y_s, pid_s = stats
     X_t, S_t, y_t, pid_t = train
-    meta = {"data_source": np.array(data_source), "cache_version": np.array(CACHE_VERSION)}
+    info = build_info()
+    meta = {"data_source": np.array(data_source), "cache_version": np.array(CACHE_VERSION),
+            "build_info": np.array(json.dumps(info))}
     extra = {} if input_files is None else {"input_files": np.array(json.dumps(input_files))}
     np.savez(stats_path, X=X_s, S=S_s, y=y_s, pid=pid_s, **meta, **extra)
     np.savez(train_path, X=X_t, S=S_t, y=y_t, pid=pid_t, **meta)
+    return info
 
 
 def _load(path: str | Path):
@@ -116,6 +139,53 @@ def load_input_files(path: str | Path = DEFAULT_STATS_CACHE) -> list[dict] | Non
     kept)."""
     d = _load(path)
     return json.loads(str(d["input_files"])) if "input_files" in d.files else None
+
+
+def load_build_info(path: str | Path = DEFAULT_STATS_CACHE) -> dict | None:
+    """The build_info() stored by save_caches(), or None for a cache written
+    before it was kept."""
+    d = _load(path)
+    return json.loads(str(d["build_info"])) if "build_info" in d.files else None
+
+
+def array_sha256(a: np.ndarray) -> str:
+    """SHA-256 of an array's dtype, shape and contents. Identical arrays
+    give identical hashes whether they were just extracted or loaded from
+    a cache, so two runs can show they used exactly the same inputs."""
+    a = np.ascontiguousarray(a)
+    h = hashlib.sha256(f"{a.dtype.str}|{a.shape}|".encode())
+    h.update(a.tobytes())
+    return h.hexdigest()
+
+
+def feature_provenance(stats: tuple, train: tuple, from_cache: bool,
+                       info: dict | None) -> dict:
+    """The manifest's record of the arrays the models actually used.
+
+    from_cache: whether this run loaded the features or extracted them.
+    info: build_info() of the cache (None for a cache from before it was
+    kept). Per set, the SHA-256 of S (the normalised sequences the deep
+    models train on), X (the 56 features the classical models use), the
+    labels and the participant ids."""
+    def describe(arrays, role):
+        X, S, y, pid = arrays
+        return {"role": role, "n_recordings": int(len(y)),
+                "sequence_shape": list(S.shape[1:]), "n_features": int(X.shape[1]),
+                "sha256": {"S_sequences": array_sha256(S), "X_features": array_sha256(X),
+                           "y_labels": array_sha256(y), "participant_ids": array_sha256(pid)}}
+    block = {"from_cache": bool(from_cache),
+             "feature_extraction_version": CACHE_VERSION,
+             "sets": {"original": describe(stats, "original"),
+                      "augmented": describe(train, "augmented")}}
+    if info:
+        block.update({"built_at": info.get("built_at"),
+                      "built_by_code_version": info.get("code_version")})
+    else:
+        block.update({"built_at": None, "built_by_code_version": None,
+                      "note": "build time and code version not recorded: the cache was "
+                              "written before they were kept. Re-run without --use-cache "
+                              "to record them."})
+    return block
 
 
 def caches_exist(stats_path: str | Path = DEFAULT_STATS_CACHE,

@@ -25,7 +25,8 @@ Other flags:
                 (needs PyTorch; slow). Each outer fold's fitted weights are
                 saved to deep_models/<model>_fold<k>.pt.
   --deep-device auto | cuda | cpu   where --deep trains (default
-                config.DEEP_DEVICE = auto: the GPU if PyTorch sees one).
+                config.DEEP_DEVICE = cpu). cuda without an NVIDIA GPU skips
+                the deep models and says why in the manifest.
 
 Every run writes run_manifest.json and deployment_model.joblib (+ .meta.json).
 """
@@ -37,14 +38,15 @@ from pathlib import Path
 from asd_gait.config import (THRESHOLDS, EVALUATION_UNIT, THRESHOLD_BASIS, DECISION_THRESHOLD,
                              THRESHOLD_SELECTION, DEEP_DEVICE)
 from asd_gait.feature_cache import (build_feature_caches, save_caches, load_stats_cache,
-                           load_train_cache, caches_exist, load_input_files)
+                           load_train_cache, caches_exist, load_input_files,
+                           load_build_info, feature_provenance)
 from asd_gait.real_data_loader import input_file_listing
 from asd_gait.stats_tests import run_group_difference_tests, summarise
 from asd_gait.classical_models import (nested_cv_classical, fit_final_model, check_thresholds,
                               encode_labels, display_name, xgboost_status, MODEL_NAMES, SELECTED,
                               silence_svc_probability_warning)
 from asd_gait.diagnostics import augmentation_report, format_report
-from asd_gait.run_manifest import write_manifest, save_deployment_artifact
+from asd_gait.run_manifest import write_manifest, save_deployment_artifact, code_version
 
 RULE = "=" * 78
 
@@ -117,7 +119,13 @@ def get_features(args):
             sys.exit(f"--source {args.source} was requested but the cache holds {src_s!r} data. "
                      f"Run without --use-cache to rebuild it.")
         print(f"Loaded cached features (data source: {src_s}).")
-        return (X_s, S_s, y_s, pid_s), (X_t, S_t, y_t, pid_t), src_s, load_input_files()
+        stats, train = (X_s, S_s, y_s, pid_s), (X_t, S_t, y_t, pid_t)
+        info = load_build_info()
+        if info and info.get("code_version", {}).get("git_commit") != code_version().get("git_commit"):
+            print(f"Note: the cache was built by commit {info['code_version'].get('git_commit')}, "
+                  "not the current one; run_manifest.json records both.")
+        return (stats, train, src_s, load_input_files(),
+                feature_provenance(stats, train, from_cache=True, info=info))
 
     source = describe_source(args)
     stats_records, train_records = load_records(args)
@@ -127,9 +135,10 @@ def get_features(args):
     # (None for synthetic data, which is generated in memory)
     input_files = input_file_listing(stats_records, train_records)
     stats, train = build_feature_caches(stats_records, train_records)
-    save_caches(stats, train, data_source=source, input_files=input_files)
+    info = save_caches(stats, train, data_source=source, input_files=input_files)
     print("Wrote cache_stats.npz / cache_train.npz (reuse with --use-cache).")
-    return stats, train, source, input_files
+    return (stats, train, source, input_files,
+            feature_provenance(stats, train, from_cache=False, info=info))
 
 
 def print_banner(source: str) -> None:
@@ -208,7 +217,7 @@ def print_section_366(X_train, y_train_str, pid_train, X_orig, pid_orig):
 def main(argv=None):
     args = parse_args(argv)
     note = silence_svc_probability_warning()
-    stats, train, source, input_files = get_features(args)
+    stats, train, source, input_files, features = get_features(args)
     X_stats, S_stats, y_stats, pid_stats = stats
     X_train, S_train, y_train_str, pid_train = train
 
@@ -251,7 +260,8 @@ def main(argv=None):
             for name in ("LSTM", "GRU", "ST-GCN"):
                 res = nested_cv_deep(name, S_train, y_train, pid_train,
                                      S_orig=S_stats, pid_orig=pid_stats,
-                                     weights_dir=DEEP_WEIGHTS_DIR, device=device)
+                                     weights_dir=DEEP_WEIGHTS_DIR, device=device,
+                                     verbose=True)
                 deep_results[name] = res
                 p = res["pooled"][EVALUATION_UNIT]
                 print(f"\n{name}   n = {p['n_participants']} children")
@@ -261,7 +271,7 @@ def main(argv=None):
     write_manifest(data_source=source, stats_results=stats_results, clf_results=clf_results,
                    final_model=final, thresh=thresh, xgboost_status=xgboost_status(),
                    augmentation=aug, deep_results=deep_results, deep_error=deep_error,
-                   input_files=input_files)
+                   input_files=input_files, features=features)
     model_meta = save_deployment_artifact(final, thresh, data_source=source)
     print("\nWrote run_manifest.json, deployment_model.joblib and deployment_model.meta.json.")
     if deep_results:

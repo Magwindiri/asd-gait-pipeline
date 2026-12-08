@@ -105,6 +105,21 @@ def test_deep_requested_but_not_run_is_recorded_with_the_reason(tmp_path):
     assert "--deep" in deep["note"] and "PyTorch" in deep["note"]
 
 
+def test_the_manifest_records_feature_provenance(tmp_path):
+    features = {"from_cache": True, "feature_extraction_version": 3,
+                "built_at": "2026-12-06T10:00:00+00:00",
+                "built_by_code_version": {"git_commit": "a" * 40, "dirty": False},
+                "sets": {"augmented": {"sha256": {"S_sequences": "f" * 64}}}}
+    path = tmp_path / "m.json"
+    write_manifest(data_source="synthetic", stats_results=_stats_results(),
+                   clf_results=_clf_results(),
+                   final_model={"name": "XGBoost", "best_params": {}, "decision_threshold": 0.4},
+                   thresh={}, xgboost_status={}, features=features, path=path)
+    assert json.loads(path.read_text())["features"] == features
+    # a caller that passes nothing gets an explicit note, not a missing key
+    assert _write(tmp_path, deep_results=None)["features"]["recorded"] is False
+
+
 def test_the_manifest_records_the_code_version(tmp_path):
     version = _write(tmp_path, deep_results=None)["code_version"]
     assert set(version) >= {"git_commit", "dirty"}

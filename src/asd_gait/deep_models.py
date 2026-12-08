@@ -53,7 +53,7 @@ except ImportError:
 from sklearn.metrics import roc_auc_score
 
 from asd_gait.config import (DEEP_GRIDS, N_JOINTS, J, SEEDS, DEEP_EPOCHS, DEEP_BATCH_SIZE,
-                    DEEP_DEVICE, EVALUATION_UNIT, EVALUATION_UNITS)
+                    DEEP_DEVICE, EVALUATION_UNIT, EVALUATION_UNITS, OUTER_K, INNER_K)
 from asd_gait.cv_splits import outer_splits, checked_inner_splits
 from asd_gait.metrics import (summarise_folds, pooled_metrics_with_ci, score_held_out,
                      record_fold, empty_oof)
@@ -178,12 +178,16 @@ def resolve_device(preference: str = DEEP_DEVICE) -> str:
     if preference == "auto":
         return "cuda" if torch.cuda.is_available() else "cpu"
     if preference == "cuda" and not torch.cuda.is_available():
-        raise RuntimeError(
-            "A GPU was requested but PyTorch cannot see one (torch "
-            f"{torch.__version__}, CUDA build: {torch.version.cuda}). If it says "
-            "CUDA build: None, the CPU-only wheel is installed - reinstall PyTorch "
-            "from https://pytorch.org/get-started/locally/ with a CUDA index URL. "
-            "Otherwise check the NVIDIA driver (nvidia-smi).")
+        if torch.version.cuda is None:
+            why = ("the CPU-only PyTorch build is installed - reinstall PyTorch from "
+                   "https://pytorch.org/get-started/locally/ with a CUDA index URL")
+        else:
+            why = (f"PyTorch has CUDA {torch.version.cuda} support but found no NVIDIA GPU "
+                   "or driver on this machine (CUDA needs an NVIDIA card; check with "
+                   "nvidia-smi). Run on a machine with an NVIDIA GPU, or train on the CPU "
+                   "with --deep-device cpu")
+        raise RuntimeError(f"A GPU was requested but PyTorch cannot use one "
+                           f"(torch {torch.__version__}): {why}.")
     return preference
 
 
@@ -363,10 +367,58 @@ def _n_parameters(model) -> int:
     return int(sum(p.numel() for p in model.parameters()))
 
 
+def _clock(seconds: float) -> str:
+    """Formats seconds as m:ss, or h:mm:ss for an hour or more."""
+    m, s = divmod(int(round(seconds)), 60)
+    h, m = divmod(m, 60)
+    return f"{h}:{m:02d}:{s:02d}" if h else f"{m}:{s:02d}"
+
+
+class _Progress:
+    """Progress lines for nested_cv_deep: a start line, one line per grid
+    setting and one per finished fold, with elapsed time and an estimate of
+    the time left for this model. Whole lines (no carriage-return
+    overwriting), so it reads the same in Git Bash, a plain console or a
+    log file. Silent unless enabled."""
+
+    def __init__(self, name: str, enabled: bool, n_folds: int, n_combos: int,
+                 n_inner: int, epochs: int, device: str):
+        import time
+        self.time = time.perf_counter
+        self.name, self.enabled, self.n_folds, self.n_combos = name, enabled, n_folds, n_combos
+        self.t0 = self.fold_t0 = self.time()
+        self._say(f"{name}: {n_folds} outer folds x ({n_combos} grid settings x {n_inner} "
+                  f"inner fits + 1 final fit), {epochs} epochs each, on {device}")
+
+    def _say(self, text: str) -> None:
+        if self.enabled:
+            print(f"  {text}", flush=True)
+
+    def fold_start(self) -> None:
+        self.fold_t0 = self.time()
+
+    def grid_done(self, fold_i: int, ci: int, params: dict, mean_auc: float) -> None:
+        self._say(f"{self.name} fold {fold_i + 1}/{self.n_folds}  grid {ci + 1}/{self.n_combos} "
+                  f"{params}  inner AUC {mean_auc:.3f}  [{_clock(self.time() - self.t0)}]")
+
+    def fold_done(self, fold_i: int, best_params: dict, heldout_auc: float) -> None:
+        now = self.time()
+        done = fold_i + 1
+        left = (now - self.t0) / done * (self.n_folds - done)
+        eta = f", ~{_clock(left)} left" if done < self.n_folds else ""
+        self._say(f"{self.name} fold {done}/{self.n_folds} done: best {best_params}, held-out "
+                  f"AUC {heldout_auc:.3f}  [fold {_clock(now - self.fold_t0)}, "
+                  f"total {_clock(now - self.t0)}{eta}]")
+
+    def finished(self) -> None:
+        self._say(f"{self.name} finished in {_clock(self.time() - self.t0)}")
+
+
 def nested_cv_deep(name: str, S: np.ndarray, y: np.ndarray, groups: np.ndarray,
                    S_orig: np.ndarray | None = None, pid_orig: np.ndarray | None = None,
                    epochs: int = DEEP_EPOCHS, evaluation_unit: str = EVALUATION_UNIT,
-                   weights_dir=None, device: str = DEEP_DEVICE) -> dict:
+                   weights_dir=None, device: str = DEEP_DEVICE,
+                   verbose: bool = False) -> dict:
     """Same outer k=5 / inner k=4 participant-grouped protocol as
     classical_models.nested_cv_classical(). The grid is searched manually
     (GridSearchCV does not take PyTorch modules), averaging AUC-ROC over all
@@ -375,7 +427,9 @@ def nested_cv_deep(name: str, S: np.ndarray, y: np.ndarray, groups: np.ndarray,
 
     weights_dir: if given, each outer fold's fitted model is saved there as
     <name>_fold<k>.pt, and its path and SHA-256 go into that fold's record.
-    device: "auto" (GPU if available), "cuda" or "cpu" - see resolve_device."""
+    device: "auto" (GPU if available), "cuda" or "cpu" - see resolve_device.
+    verbose: print progress lines (per grid setting and per fold, with
+    elapsed time and time left); run_all.py turns this on."""
     _require_torch()
     import itertools
     device = resolve_device(device)
@@ -389,8 +443,10 @@ def nested_cv_deep(name: str, S: np.ndarray, y: np.ndarray, groups: np.ndarray,
     X_orig = _model_input(name, S_orig) if S_orig is not None else None
     res = {"folds": [], "oof": empty_oof(X_orig is not None), "loss_history": [],
            "spec": deep_model_spec(name, epochs), "runtime": deep_runtime(device)}
+    progress = _Progress(name, verbose, OUTER_K, len(param_combos), INNER_K, epochs, device)
 
     for fold_i, train_idx, test_idx in outer_splits(X_all, y, groups):
+        progress.fold_start()
         seed = SEEDS["torch"] + fold_i
         X_tr, y_tr, g_tr = X_all[train_idx], y[train_idx], groups[train_idx]
         inner = checked_inner_splits(X_tr, y_tr, g_tr, fold_i)
@@ -404,6 +460,7 @@ def nested_cv_deep(name: str, S: np.ndarray, y: np.ndarray, groups: np.ndarray,
                            device=device)
                 aucs.append(roc_auc_score(y_tr[iv], _predict_proba(model, X_tr[iv], device)))
             mean_auc[ci] = float(np.mean(aucs))
+            progress.grid_done(fold_i, ci, params, mean_auc[ci])
         best_ci = max(mean_auc, key=mean_auc.get)
         best_params = param_combos[best_ci]
 
@@ -430,7 +487,9 @@ def nested_cv_deep(name: str, S: np.ndarray, y: np.ndarray, groups: np.ndarray,
         if weights_dir is not None:
             fold_record.update(save_fold_weights(final_model, weights_dir, name, fold_i))
         record_fold(res, fold_record, scored, evaluation_unit, DEEP_DECISION_THRESHOLD)
+        progress.fold_done(fold_i, best_params, res["folds"][-1]["auc_roc"])
 
+    progress.finished()
     res["summary"] = summarise_folds(res["folds"])
     res["pooled"] = {}
     for unit, d in res["oof"].items():

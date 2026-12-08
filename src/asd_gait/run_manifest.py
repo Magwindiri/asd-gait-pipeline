@@ -7,6 +7,10 @@ be traced back to its inputs.
                              configuration that matters for the results,
                              every input recording file (role, participant,
                              group, variant, path, SHA-256, frame count),
+                             the extracted arrays the models used (whether
+                             loaded from the cache, when and by which
+                             commit the cache was built, SHA-256 of the
+                             sequences, features, labels and ids),
                              Section 3.6.5 verdicts, Section 3.6.6 per-fold
                              and pooled metrics (every evaluation unit), each
                              model's pooled out-of-fold predictions in the
@@ -193,6 +197,7 @@ def write_manifest(*, data_source: str, stats_results: list[dict], clf_results: 
                    final_model: dict, thresh: dict, xgboost_status: dict,
                    augmentation: dict | None = None, deep_results: dict | None = None,
                    input_files: list[dict] | None = None, deep_error: str | None = None,
+                   features: dict | None = None,
                    path: str | Path = DEFAULT_MANIFEST_PATH) -> dict:
     from asd_gait.classical_models import SELECTED
     manifest = {
@@ -204,6 +209,9 @@ def write_manifest(*, data_source: str, stats_results: list[dict], clf_results: 
         "xgboost_slot": xgboost_status,
         "config": config_snapshot(),
         "input_files": _input_files_block(input_files, data_source),
+        # the arrays the models actually used (feature_cache.feature_provenance)
+        "features": features if features is not None else {
+            "recorded": False, "note": "feature provenance was not passed to write_manifest"},
         "section_3_6_5_statistics": _stats_block(stats_results),
         "section_3_6_6_classical_models": {n: _model_block(r) for n, r in clf_results.items()},
         "threshold_check": {

@@ -29,7 +29,6 @@ Optional extras:
 | `dev`   | pytest             | Running the tests                                             |
 | `fast`  | fastdtw            | 10–50x faster calculation of the left/right symmetry features |
 | `deep`  | torch              | The exploratory LSTM, GRU and ST-GCN models (`--deep`). For GPU training, see [Training the deep models on a GPU](#training-the-deep-models-on-a-gpu) |
-
 ## Quick start
 
 ### With synthetic data
@@ -84,13 +83,15 @@ Each run writes:
 
 | File                               | Contents                                                                                       |
 |------------------------------------|------------------------------------------------------------------------------------------------|
-| `run_manifest.json`                | All metrics, the configuration, random seeds and package versions, so the run can be reproduced. `code_version` gives the git commit and whether there were uncommitted changes (`dirty`). Under `input_files`, every recording file the run read, with its role (`original` or `augmented`), participant ID, group, variant, path, SHA-256 hash and frame count. Each fold lists its held-out children (`heldout_pids`) |
+| `run_manifest.json`                | All metrics, the configuration, random seeds and package versions, so the run can be reproduced. `code_version` gives the git commit and whether there were uncommitted changes (`dirty`). Under `input_files`, every recording file the run read, with its role (`original` or `augmented`), participant ID, group, variant, path, SHA-256 hash and frame count. Under `features`, the arrays the models actually used: whether they were loaded from the cache, when and by which commit the cache was built, and SHA-256 hashes of the normalised sequences (deep models), the 56 features (classical models), the labels and the participant IDs. Each fold lists its held-out children (`heldout_pids`) |
 | `deployment_model.joblib`          | The final fitted model and its decision threshold                                              |
 | `deployment_model.meta.json`       | Model metadata, including the `deployable` flag                                                |
 | `cache_stats.npz`, `cache_train.npz` | Extracted features, reused by `--use-cache`                                                  |
 | `deep_models/<model>_fold<k>.pt`   | With `--deep` only: each outer fold's fitted LSTM, GRU and ST-GCN weights                      |
 
 Commit your code before a run you will report. A manifest with `"dirty": true` was produced by code that differs from the recorded commit; `modified_files` lists the files that differed.
+
+With `--use-cache`, the features may have been extracted by older code than the code running the models. `features.built_by_code_version` records the commit that built the cache, and the console prints a note when it differs from the current commit. Caches built before this was recorded say so in `features.note`; rebuild them without `--use-cache` to record it. Two runs whose `features.sets` hashes match trained on identical inputs.
 
 ### The deployment check
 
@@ -100,13 +101,13 @@ If any of the three falls short, the run still completes, but the model is saved
 
 ### Training the deep models on a GPU
 
-With `--deep`, the LSTM, GRU and ST-GCN models train on an NVIDIA GPU if PyTorch can see one, and on the CPU otherwise. The console prints which device is used, and the manifest records it under `exploratory_deep_models.runtime`.
+With `--deep`, the LSTM, GRU and ST-GCN models train on the CPU by default. On a machine with an NVIDIA GPU they can train on the GPU instead. The console prints the device, and the manifest records it under `exploratory_deep_models.runtime`.
 
 | Flag                         | Effect                                                         |
 |------------------------------|----------------------------------------------------------------|
-| `--deep-device auto`         | The default (`DEEP_DEVICE` in `config.py`). GPU if available, else CPU |
-| `--deep-device cuda`         | GPU only. If PyTorch cannot see a GPU, the deep models are skipped and the manifest says why |
-| `--deep-device cpu`          | CPU only, even when a GPU is present                           |
+| `--deep-device cpu`          | The default (`DEEP_DEVICE` in `config.py`). CPU only, even when a GPU is present. Fully deterministic |
+| `--deep-device cuda`         | NVIDIA GPU only. If PyTorch cannot see a GPU, the deep models are skipped and the manifest says why |
+| `--deep-device auto`         | GPU if available, otherwise CPU                                |
 
 On Windows, `pip install -e ".[deep]"` installs the CPU-only build of PyTorch. To use the GPU, install a CUDA build. Copy the exact command for your setup from [pytorch.org/get-started/locally](https://pytorch.org/get-started/locally/); it looks like this:
 
